@@ -1,0 +1,178 @@
+  :root{color-scheme:dark;--bg:#0d1320;--panel:#161f31;--card:#1d2940;--card2:#26365a;--acc:#e8c93d;--accfg:#1b1600;--accmut:#5a4d0a;--blue:#2d8cf0;--mut:#8d9ab0;--ok:#3ecf72;--warn:#f0b429;--bad:#ff6b6b}
+  *{box-sizing:border-box}
+  /* thin scrollbars everywhere */
+  *{scrollbar-width:thin;scrollbar-color:#3a4a6b transparent}
+  ::-webkit-scrollbar{width:6px;height:6px}
+  ::-webkit-scrollbar-thumb{background:#3a4a6b;border-radius:3px}
+  ::-webkit-scrollbar-track{background:transparent}
+  [hidden]{display:none!important}
+  html,body{height:100%}
+  body{margin:0;background:var(--bg);color:#eef2f8;font:15px/1.35 system-ui,sans-serif;padding-top:var(--it,0px);padding-bottom:var(--ib,0px);overflow:hidden}
+  button,input{font:inherit;color:inherit}
+  button{background:var(--card);border:2px solid transparent;border-radius:10px;padding:9px 12px;cursor:pointer}
+  button:focus,input:focus{outline:none;border-color:var(--acc);box-shadow:0 0 0 3px #e8c93d44}
+  input{background:var(--card);border:2px solid transparent;border-radius:10px;padding:10px 12px;width:100%}
+  .mut{color:var(--mut)}
+  #app{height:calc(100vh - var(--it,0px) - var(--ib,0px));display:flex;flex-direction:column}
+
+  /* top bar */
+  #top{display:flex;align-items:center;gap:12px;padding:8px 12px;background:var(--panel);border-bottom:1px solid #0006;flex:none;min-height:54px}
+  #clock{background:#0b101b;border-radius:8px;padding:6px 10px;font-weight:700;font-variant-numeric:tabular-nums}
+  #brand{display:flex;align-items:baseline;gap:8px;min-width:0}
+  #brand b{font-size:18px;white-space:nowrap}
+  #ver{color:var(--mut);font-size:12px}
+  #state{display:flex;align-items:center;gap:8px;padding:6px 12px;border-radius:99px;background:#0b101b;white-space:nowrap}
+  #dot{width:10px;height:10px;border-radius:50%;background:var(--warn);display:inline-block}
+  #dot.ok{background:var(--ok)} #dot.bad{background:var(--bad)} #dot.load{animation:pulse 1s infinite alternate}
+  @keyframes pulse{from{opacity:.3}to{opacity:1}}
+  #curList{margin-left:auto;display:flex;gap:6px;align-items:center;background:#0b101b;max-width:46%;overflow:hidden;white-space:nowrap;border-radius:99px;padding:6px 14px}
+  #curName{overflow:hidden;text-overflow:ellipsis}
+
+  /* body: rail + content */
+  #body{flex:1;display:flex;min-height:0}
+  #rail{width:72px;flex:none;background:var(--panel);display:flex;flex-direction:column;gap:6px;padding:8px 6px;overflow-y:auto}
+  #rail button{display:flex;flex-direction:column;align-items:center;gap:3px;padding:9px 2px;border-radius:12px}
+  #rail em{font-style:normal;font-size:20px;line-height:1}
+  #rail span{font-size:10px;color:var(--mut);text-align:center}
+  #rPlayer{margin-top:auto} /* pushes Player and Log to the bottom of the rail */
+  #rail button.on{background:var(--acc);color:var(--accfg)} #rail button.on span{color:var(--accmut)}
+  #content{flex:1;min-width:0;min-height:0;display:flex}
+
+  /* browse view: the left side (groups + channels) keeps a fixed width, the right side (preview + guide) takes the rest */
+  #vBrowse{flex:1;display:flex;gap:10px;padding:10px;min-width:0;min-height:0}
+  #left{flex:0 1 620px;min-width:420px;display:flex;flex-direction:column;gap:8px;min-height:0}
+  #note{margin:0;color:var(--warn);font-size:13px}
+  #sbar{display:flex;gap:8px;flex:none}
+  #sbar input{flex:1;min-width:0}
+  #sbar button{white-space:nowrap}
+  #sbar .ibtn{padding:0 12px;display:flex;align-items:center;justify-content:center}
+  #sbar .ibtn svg{width:18px;height:18px;display:block;stroke:currentColor;fill:none;stroke-width:2.2;stroke-linecap:round}
+  #sbar .ibtn.on{background:var(--acc);color:var(--accfg)} /* a filter is applied: the button clears it */
+  #lists{flex:1;min-height:0;display:flex;gap:8px}
+  .col{background:var(--panel);border-radius:12px;display:flex;flex-direction:column;min-height:0;min-width:0}
+  #gcol{width:240px;flex:none}
+  #ccol{flex:1}
+  .colh{display:flex;justify-content:space-between;gap:8px;padding:10px 12px;border-bottom:1px solid #0004;color:var(--mut);font-size:13px;flex:none}
+  .colh b{color:#eef2f8;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  #groups,#list{flex:1;overflow-y:auto;padding:8px;display:flex;flex-direction:column;gap:6px;min-height:0}
+  .grow{display:flex;gap:6px;flex:none}
+  .grp{display:flex;flex-direction:column;align-items:flex-start;text-align:left;flex:1;min-width:0}
+  .grp span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:100%}
+  .row.dead .ch{opacity:.55}
+  .tagx{display:block;font-size:10px;color:var(--mut)}
+  #bkText{width:100%;min-height:110px;margin-top:8px;font:11px/1.35 ui-monospace,Consolas,monospace}
+  .grp small{color:var(--mut)}
+  .grp small .eg{color:var(--ok);font-weight:600} .grp.on small .eg{color:#0b6b2f} /* channels of the group that have guide data */
+  .grp.on{background:var(--acc);color:var(--accfg)} .grp.on small{color:var(--accmut)}
+  .gstar{padding:6px 10px;color:var(--acc)}
+  .heart{color:#ff7a90}
+  .row{display:flex;gap:6px;flex:none}
+  .ch{flex:1;display:flex;align-items:center;gap:10px;text-align:left;min-width:0}
+  .ch img{width:36px;height:36px;object-fit:contain;border-radius:6px;background:#0003;flex:none}
+  .ch .txt{flex:1;min-width:0;display:flex;flex-direction:column}
+  .ch .nm,.ch .now{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .ch .now{color:var(--mut);font-size:13px}
+  .ch .now:empty{display:none}
+  .num{background:var(--blue);color:#fff;border-radius:6px;padding:2px 8px;font-size:12px;font-weight:700;flex:none}
+  .ch.sel{background:var(--acc);color:var(--accfg)} .ch.sel .now{color:var(--accmut)}
+  .empty{padding:14px;color:var(--mut)}
+
+  /* right: preview + guide (grows with the window) */
+  #right{flex:1 1 0;min-width:300px;display:flex;flex-direction:column;gap:8px;min-height:0}
+  #pbox{position:relative;width:min(100%,105vh);align-self:center;aspect-ratio:16/9;background:#000;border-radius:12px;overflow:hidden;flex:none;cursor:pointer}
+  #pv{width:100%;height:100%;background:#000;object-fit:contain;display:block}
+  #pph{position:absolute;inset:0;display:grid;place-items:center;color:var(--mut);padding:12px;text-align:center}
+  #pmsg{position:absolute;left:8px;top:8px;background:#000b;padding:4px 8px;border-radius:6px;color:var(--warn);font-size:13px;max-width:62%}
+  #pmsg:empty{display:none}
+  #pctl{position:absolute;top:8px;right:8px;display:flex;gap:6px}
+  #pctl button{padding:5px 10px;background:#000a}
+  #pinfo{position:absolute;left:0;right:0;bottom:0;display:flex;align-items:center;gap:10px;padding:20px 10px 8px;background:linear-gradient(#0000,#000d);pointer-events:none}
+  #pinfo img{width:34px;height:34px;object-fit:contain;flex:none}
+  #pinfo .pn{flex:1;min-width:0;display:flex;flex-direction:column}
+  #pinfo b,#pinfo small{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  #pinfo small{color:#c3cce0}
+  #pNum{font-weight:700}
+  #epgp{flex:1;min-height:0;overflow-y:auto;display:flex;flex-direction:column;gap:8px}
+  .card{background:var(--card);border-radius:12px;padding:10px 12px;flex:none}
+  .card.now{background:var(--acc);color:var(--accfg)}
+  .tag{font-size:11px;font-weight:700;letter-spacing:.07em;color:var(--mut)} .card.now .tag{color:var(--accmut)}
+  .ct{font-weight:700;margin:2px 0}
+  .cd{color:var(--mut);font-size:13px;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden} .card.now .cd{color:#3d3406}
+  .ctime{display:flex;justify-content:space-between;font-size:12px;color:var(--mut);margin-top:6px} .card.now .ctime{color:var(--accmut)}
+  .pbar{height:5px;border-radius:3px;background:#0003;margin-top:6px;overflow:hidden} .pbar i{display:block;height:100%;background:#c0392b}
+
+  /* Native preview: the host draws the picture behind the page. The preview box becomes a transparent window;
+     its huge box-shadow paints the page background everywhere else, and the other panels sit above it. */
+  html.nprev,html.nprev body{background:transparent!important}
+  html.nprev #top,html.nprev #rail,html.nprev #left,html.nprev #epgp{position:relative;z-index:2}
+  html.nprev #pbox{background:transparent;box-shadow:0 0 0 100vmax var(--bg);z-index:1}
+  html.nprev #pv{display:none}
+
+  /* settings, edit, log */
+  #setup,#edit,#vLog{flex:1;min-width:0;overflow:auto;padding:18px;display:grid;gap:12px;align-content:start;max-width:720px;margin:0 auto;width:100%}
+  #setup label,#edit label{display:grid;gap:4px;color:var(--mut)}
+  #plist{display:grid;gap:8px}
+  #eErr{color:var(--bad);margin:0}
+  #logText{background:#0b101b;border-radius:10px;padding:12px;margin:0;white-space:pre-wrap;word-break:break-word;font:12px/1.5 ui-monospace,Menlo,Consolas,monospace;color:#cfd8ea}
+  h2,h3{margin:0}
+
+  /* fullscreen player overlay */
+  #player{position:fixed;inset:0;background:#000;z-index:10}
+  #video{width:100%;height:100%;background:#000}
+  .obar{position:absolute;left:0;right:0;top:0;display:flex;gap:8px;align-items:center;padding:12px;background:linear-gradient(#000c,#0000)}
+  .obar b{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  #msg{color:#ffd479;max-width:40%}
+  .obar #title{display:none} /* name and guide now live in the bottom bar */
+  #fbar{position:absolute;left:0;right:0;bottom:0;padding:34px 14px 14px;background:linear-gradient(#0000,#000d 40%);transition:opacity .25s}
+  #fbar.hide{opacity:0;pointer-events:none}
+  #fbar .frow{display:flex;gap:12px;align-items:center}
+  #fNum{font-size:28px;font-weight:700;min-width:54px;text-align:center}
+  #fbar .finfo{flex:1;min-width:0}
+  #fName{font-size:18px} #fSrc{color:var(--mut);font-size:12px;margin-left:10px}
+  #fEpg{font-size:13px;color:#cfd8ea;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-top:3px}
+  #fbar .fbtns{display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end}
+  #fList{max-height:42vh;overflow:auto;background:#0b101bf2;border-radius:10px;margin-bottom:10px;padding:6px;display:grid;gap:2px}
+  #fList button{text-align:left;background:transparent;border:0;padding:8px 10px;border-radius:8px}
+  #fList button.cur{background:var(--acc);color:var(--accfg)}
+  #psrc{display:flex;gap:6px;align-items:center;margin-top:6px;font-size:12px;color:var(--mut)}
+  #psrc #psTxt{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  /* Native host player draws the picture behind the page: page must be transparent. */
+  html.native,html.native body,html.native #player{background:transparent!important}
+  html.native #video{visibility:hidden}
+
+  /* Shared player: when the preview is "adopted" as the fullscreen player, the preview picture stays where it is
+     connected and simply grows to the whole screen.
+     hls.js: #pbox (with its <video>) is pinned over the whole window and the rest of the page is hidden;
+     the (transparent) #player layer only supplies the title bar and buttons.
+     native: the host's picture is already behind the page; html.native (above) makes the page transparent. */
+  html.pfull #app{visibility:hidden}
+  html.pfull #pbox{visibility:visible;position:fixed;inset:0;width:auto;height:auto;aspect-ratio:auto;border-radius:0;box-shadow:none;z-index:5;cursor:default}
+  html.pfull #pctl,html.pfull #pinfo,html.pfull #pmsg,html.pfull #pph{display:none!important}
+  html.pfull,html.pfull body,html.pfull #player{background:#000!important}
+  html.pfull #player{background:transparent!important}
+  html.pfull #video{display:none}
+
+  /* phones / narrow windows */
+  @media (max-width:860px){
+    body{overflow:auto}
+    #app{height:auto;min-height:100vh}
+    #top{flex-wrap:wrap;gap:8px}
+    #brand b{font-size:16px}
+    #curList{margin-left:0;max-width:100%;width:100%}
+    #body{flex-direction:column}
+    #rail{width:auto;flex-direction:row;overflow-x:auto;overflow-y:hidden}
+    #rail button{min-width:62px}
+    #rPlayer{margin-top:0;margin-left:auto}
+    #content{display:block}
+    #vBrowse{flex-direction:column}
+    #left{flex:none;min-width:0}
+    #right{order:-1;flex:none;min-width:0}
+    #pbox{width:100%}
+    #lists{flex-direction:column}
+    #gcol{width:auto}
+    #groups{flex:none;flex-direction:row;overflow-x:auto;overflow-y:hidden}
+    .grp{white-space:nowrap;min-width:110px}
+    #list{flex:none;max-height:60vh}
+    #ccol{min-height:200px}
+    #epgp{flex:none}
+  }

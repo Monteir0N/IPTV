@@ -1,0 +1,211 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="mhub" content="app dpad">
+<title>My Web IPTV Player</title>
+<!--
+  =====================================================================================
+  HANDOFF NOTES  (read this first)
+  =====================================================================================
+  WHAT: a private IPTV player. ONE static HTML file, no build step, no server code.
+        Host it on any static web host and open it inside the mHub browser (mhub.mx,
+        "vypn"), where the `window.mhub` API is available. It also works in a normal
+        browser with reduced features (no CORS bypass, no native player).
+
+  WHAT IT DOES: loads one of several saved M3U/M3U8 playlists at run time (so changed
+        stream links are picked up on Reload), groups/sorts/searches the channels,
+        optionally loads an XMLTV guide (EPG) per playlist, shows "now / next", and plays
+        streams in a small preview and in fullscreen.
+
+  FILE LAYOUT (top to bottom)
+    1. Startup diagnostics   tiny ES5 script; shows a red box if the main script fails.
+    2. mhub.js + stub        host API; the stub keeps the page alive outside mHub.
+    3. hls.js (CDN)          fallback player when the native player is not available.
+    4. <style>               all CSS. `html.nprev` / `html.native` make parts of the page
+                             transparent so the host's native video (a surface BEHIND the
+                             page) shows through.
+    5. HTML                  top bar, left rail, browse view (groups | channels | preview +
+                             EPG panel), Settings (playlist manager), edit form, Log, fullscreen.
+    6. parseXmltv()          EPG parser (regex based). Self-contained: copied to a Web Worker
+                             with Function.toString(), so it must not reference outside names.
+       epgWorkerMain()       the worker entry point.
+    7. Main async IIFE       state, storage, search, EPG loading, M3U parsing, playlist
+                             manager, groups/channels rendering, preview, fullscreen, keys.
+
+  mHub API USED (all optional-chained or try/caught, because the host differs by device)
+    mhub.ready, mhub.fetch (no CORS), mhub.storage, mhub.openStream / closeStream (host stream
+    proxy), mhub.video.open/send/close + 'mhubupdate' events (native player), mhub.openPlayer,
+    mhub.setBackHandler + 'mhubback', mhub.device (insets), <meta name="mhub" content="app dpad">.
+
+  STORAGE KEYS (mhub.storage, else localStorage)
+    lists (JSON array of {id,name,url,epg,referer,ua}), active, favs (stable channel keys: 'id:<tvg-id>' or 'nm:<group>|<name>'; legacy entries are URLs),
+    sg:<playlistId> (starred groups), dead:<playlistId> (failing urls), sp:<playlistId> (source picked per merged channel), merge / hidedead ('1'/'0'), pmode:<playlistId> ('native'|'hls'), route:<playlistId> (hls method that worked: proxy|hybrid), sort ('az'|'pl'), (no engine setting any more).
+    IndexedDB 'private-iptv' -> store 'kv': parsed guides, key epg:<playlistId>, 6 h fresh.
+
+  KNOWN WEAK SPOTS
+    - Native preview placement uses mhub.video.send(sid,'zoom',{s,x,y}); that signature is
+      unverified against the host docs. If the picture lands wrong, start in placeNative().
+    - A custom (e.g. Vercel) EPG source that returns JSON/HTML, needs login, or times out is
+      reported only as "EPG failed"; the Log shows just the last failing route.
+    - "MediaError 4" = codec/stream the device cannot play, or the provider blocked it.
+
+  RULE: bump VERSION below on every edit; it is shown in the top bar and Log so you can
+        tell which deploy is live.
+  =====================================================================================
+-->
+<!--@script js/boot.js-->
+<script src="https://mhub.mx/mhub.js"></script>
+<!--@script js/mhub-stub.js-->
+<script src="https://cdn.jsdelivr.net/npm/hls.js@1"></script>
+<!--@style style.css-->
+</head>
+<body>
+
+<p id="starting" style="padding:16px;color:#8b97a6">Starting&hellip;</p>
+<noscript><p style="padding:16px">This page needs JavaScript.</p></noscript>
+<div id="boot" style="display:none;position:fixed;left:8px;right:8px;bottom:8px;z-index:99;background:#5a1111;color:#fff;padding:10px;border-radius:8px;font:12px/1.4 monospace;white-space:pre-wrap;max-height:50vh;overflow:auto"></div>
+
+<div id="app">
+  <header id="top">
+    <div id="clock">--:--</div>
+    <div id="brand"><b>My Web IPTV Player</b><span id="ver"></span></div>
+    <div id="state"><i id="dot" class="load"></i><span id="stateText">Starting&hellip;</span></div>
+    <button id="curList" title="Playlists and settings"><span class="mut">Current list:</span> <b id="curName">&mdash;</b> <span id="curInfo" class="mut"></span></button>
+  </header>
+
+  <div id="body">
+    <nav id="rail">
+      <button id="rSet" title="Manage playlists"><em>&#9881;</em><span>Manage playlists</span></button>
+      <button id="rAll" title="All channels"><em>&#128250;</em><span>All</span></button>
+      <button id="rFav" title="Favorites"><em>&#9829;</em><span>Favorites</span></button>
+      <button id="rReload" title="Reload playlist"><em>&#10227;</em><span>Reload</span></button>
+      <button id="rPlayer" title="Switch the player used for preview and fullscreen"><em>&#9654;</em><span>Player</span></button>
+      <button id="rLog" title="Log"><em>&#128203;</em><span>Log</span></button>
+    </nav>
+
+    <main id="content">
+      <!-- Browse: search, groups, channels | preview, guide -->
+      <section id="vBrowse">
+        <div id="left">
+          <p id="note" hidden>Not running inside an mHub browser: loading may be blocked by CORS.</p>
+          <div id="sbar">
+            <input id="q" type="text" enterkeyhint="search" autocomplete="off" placeholder="Search Channels &amp; Program Guide" title="Press Enter or the search button to apply. Ignores spaces, dots, dashes and accents. Wrap the search in /slashes/ to use a raw regex.">
+            <button id="apply" class="ibtn" title="Apply filter" aria-label="Apply filter"></button>
+            <button id="scope" hidden title="Search the programmes on now (LIVE) or starting within 3 hours (Soon)">LIVE</button>
+            <button id="sort" title="Channel order">Sort: A&ndash;Z</button>
+          </div>
+          <div id="lists">
+            <div id="gcol" class="col">
+              <div class="colh"><b>Groups</b></div>
+              <div id="groups"></div>
+            </div>
+            <div id="ccol" class="col">
+              <div class="colh"><b id="gTitle">All channels</b><span id="gCount"></span></div>
+              <div id="list"></div>
+            </div>
+          </div>
+        </div>
+        <aside id="right">
+          <div id="pbox">
+            <video id="pv" playsinline autoplay></video>
+            <div id="pph">Select a channel to preview</div>
+            <div id="pmsg"></div>
+            <div id="pinfo" hidden><img id="pLogo" alt=""><div class="pn"><b id="pName"></b><small id="pGrp"></small></div><span id="pNum"></span></div>
+          </div>
+          <div id="psrc" hidden>
+            <button id="psPrev" title="Previous source">&#9664;</button>
+            <span id="psTxt"></span>
+            <button id="psNext" title="Next source">&#9654;</button>
+            <button id="psBad" title="This source shows the wrong channel: mark it and move on">&#10005; Wrong channel</button>
+          </div>
+          <div id="epgp"></div>
+        </aside>
+      </section>
+
+      <!-- Settings: playlist manager -->
+      <section id="setup" hidden>
+        <h2>Settings</h2>
+        <h3>Playlists</h3>
+        <div id="plist"></div>
+        <button id="addPl">+ Add playlist</button>
+        <button id="addFree">Add FREE IPTV List from IPTV.ORG</button>
+        <button id="epgRefresh">Refresh guide now</button>
+        <h3>Channels</h3>
+        <button id="mergeBtn"></button>
+        <p class="mut">Entries with the same tvg-id (or the same group and name) show as one channel. If a source fails, the next one is tried automatically.</p>
+        <button id="hideDeadBtn"></button> <button id="clearDead">Clear failure marks</button>
+        <p class="mut">A source that fails twice in a row (all routes) is dimmed and marked &#9888;; a success clears the mark.</p>
+        <h3>Backup</h3>
+        <button id="bkExport">Export settings</button> <button id="bkFileBtn">Import from file&hellip;</button> <button id="bkApply" hidden>Import the settings in the box</button>
+        <input id="bkFile" type="file" accept=".json,application/json" hidden>
+        <textarea id="bkText" hidden spellcheck="false" placeholder="Exported settings appear here. To import, choose a file or paste the text here."></textarea>
+        <p id="bkMsg" class="mut">Playlists, favorites, starred groups and player choices. The file contains your playlist URLs, which may include passwords: keep it private.</p>
+        <p class="mut">The player (native or hls.js) is chosen with the Player button in the left bar and remembered per playlist.</p>
+        <p class="mut">Saved on this device only, never in the uploaded files.</p>
+        <p id="verFull" class="mut"></p>
+      </section>
+
+      <!-- Settings: add / edit one playlist -->
+      <section id="edit" hidden>
+        <h2 id="eTitle">Add playlist</h2>
+        <label>Name
+          <input id="eName" type="text" placeholder="e.g. Home IPTV"></label>
+        <label>Playlist URL (.m3u / .m3u8)
+          <input id="eUrl" type="url" placeholder="https://example.com/my-private-list.m3u8"></label>
+        <label>EPG URL, XMLTV (.xml or .xml.gz, optional)
+          <input id="eEpg" type="url" placeholder="https://example.com/epg.xml.gz"></label>
+        <label>Stream Referer (optional)
+          <input id="eRef" type="text" placeholder="https://provider.example/"></label>
+        <label>Stream User-Agent (optional)
+          <input id="eUa" type="text" placeholder="VLC/3.0.20 LibVLC/3.0.20"></label>
+        <p id="eErr"></p>
+        <button id="eSave">Save</button>
+        <button id="eCancel">Cancel</button>
+        <button id="eDel" hidden>Delete playlist</button>
+      </section>
+
+      <!-- Log: current state only, no history -->
+      <section id="vLog" hidden>
+        <h2>Log</h2>
+        <pre id="logText"></pre>
+        <button id="logCopy">Copy</button>
+      </section>
+    </main>
+  </div>
+</div>
+
+<!-- Fullscreen player -->
+<section id="player" hidden>
+  <video id="video" autoplay playsinline></video>
+  <div class="obar">
+    <b id="title"></b><span id="msg"></span>
+  </div>
+  <!-- Navigation bar: appears on mouse move / tap / key press and hides itself after a few seconds -->
+  <div id="fbar" hidden>
+    <div id="fList" hidden></div>
+    <div class="frow">
+      <span id="fNum"></span>
+      <div class="finfo">
+        <div><b id="fName"></b><span id="fSrc"></span></div>
+        <div id="fEpg"></div>
+      </div>
+      <div class="fbtns">
+        <button id="fSrcPrev" title="Previous source (Left arrow)">&#9664; Source</button>
+        <button id="fSrcNext" title="Next source (Right arrow)">Source &#9654;</button>
+        <button id="fWrong" title="This source shows the wrong channel: mark it and move on">&#10005; Wrong</button>
+        <button id="fChPrev" title="Previous channel (Up arrow)">&#9650; Channel</button>
+        <button id="fChNext" title="Next channel (Down arrow)">&#9660; Channel</button>
+        <button id="fPause" title="Pause / play (Space)">&#10074;&#10074; Pause</button>
+        <button id="fSound" title="Sound on / off (M)">&#128266; Sound</button>
+        <button id="fListBtn" title="Channels of this group (Enter)">&#9776; List</button>
+        <button id="fExit" title="Exit fullscreen (Esc)">&#10005; Exit</button>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!--@script js/epg-parser.js js/app/*.js-->
+</body>
+</html>
