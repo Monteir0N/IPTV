@@ -123,14 +123,31 @@
   .obar b{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
   #msg{color:#ffd479;max-width:40%}
   .obar #title{display:none} /* name and guide now live in the bottom bar */
-  #fbar{position:absolute;left:0;right:0;bottom:0;padding:34px 14px 14px;background:linear-gradient(#0000,#000d 40%);transition:opacity .25s}
+  #fbar{position:absolute;left:0;right:0;bottom:0;padding:34px 18px 14px;background:linear-gradient(#0000,#000e 35%);transition:opacity .25s}
   #fbar.hide{opacity:0;pointer-events:none}
-  #fbar .frow{display:flex;gap:12px;align-items:center}
-  #fNum{font-size:28px;font-weight:700;min-width:54px;text-align:center}
+  #fbar .frow{display:flex;gap:16px;align-items:center}
+  #fNum{flex:none;width:68px;height:68px;border-radius:16px;background:#ffffff14;border:1px solid #ffffff22;display:flex;align-items:center;justify-content:center;font-size:26px;font-weight:800;color:#cfd8ea}
+  #fNum::before{content:"#"}
   #fbar .finfo{flex:1;min-width:0}
-  #fName{font-size:18px} #fSrc{color:var(--mut);font-size:12px;margin-left:10px}
-  #fEpg{font-size:13px;color:#cfd8ea;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-top:3px}
-  #fbar .fbtns{display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end}
+  #fName{display:block;font-size:26px;line-height:1.15;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  #fbar .fsrc{display:flex;align-items:center;gap:4px;margin-top:2px;color:var(--mut);font-size:14px;font-weight:700}
+  #fSrc{margin-right:4px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  #fbar .fbtns{display:flex;gap:4px;flex:none}
+  #fbar .ib{background:transparent;border:2px solid transparent;border-radius:10px;padding:6px;line-height:0;color:#e6ecf7}
+  #fbar .ib svg{width:26px;height:26px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+  #fbar .ib.sm{padding:2px;color:#cfd8ea} #fbar .ib.sm svg{width:18px;height:18px}
+  #fbar .ib:hover{background:#ffffff1a}
+  #fbar .ib:disabled{opacity:.3;cursor:default;background:transparent}
+  #fbar .ib.on svg{fill:currentColor} #fFav.on{color:#ff5d73}
+  #fEpg{margin-top:10px;font-size:14px;color:#9fb0cc}
+  #fEpg .fnow,#fEpg .fnext{display:flex;gap:12px;align-items:baseline;white-space:nowrap}
+  #fEpg .ft{flex:none;color:#9fb0cc;font-size:13px}
+  #fEpg .fn{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis}
+  #fEpg .fnow .fn{color:#fff;font-size:15px} #fEpg .fnext{margin-top:6px} #fEpg .fnext .fn{color:#9fb0cc}
+  #fEpg .fl{flex:none;color:#9fb0cc;font-size:13px}
+  #fEpg .fprog{height:5px;border-radius:3px;background:#ffffff26;margin-top:6px;overflow:hidden}
+  #fEpg .fprog i{display:block;height:100%;width:0;background:#ff3b3b}
+  #fEpg .msg{color:#9fb0cc}
   #fList{max-height:42vh;overflow:auto;background:#0b101bf2;border-radius:10px;margin-bottom:10px;padding:6px;display:grid;gap:2px}
   #fList button{text-align:left;background:transparent;border:0;padding:8px 10px;border-radius:8px}
   #fList button.cur{background:var(--acc);color:var(--accfg)}

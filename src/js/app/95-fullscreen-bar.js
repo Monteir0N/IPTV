@@ -69,6 +69,7 @@
       root.classList.add('pfull');
       try { const r = root.requestFullscreen && root.requestFullscreen(); if (r && r.catch) r.catch(() => {}); } catch (e) {}
     }
+    updateCtl();
     info.full = c.name + ' \u00b7 playing (same connection as the preview, ' + (adopted === 'native' ? 'native' : 'hls.js ' + pRoute) + ')';
     refreshLog();
   }
@@ -165,19 +166,54 @@
   // ---- Navigation bar (fullscreen) ----
   const fbar = $('#fbar');
   let barTimer = null, listOpen = false;
-  function nowNextText(c) {
-    const l = c.epgId && epg.get(c.epgId); if (!l) return '';
-    const t = Date.now(), i = l.findIndex(p => p.end > t); if (i < 0) return '';
-    const p = l[i], isNow = p.start <= t, n = isNow ? l[i + 1] : null;
-    return (isNow ? 'Now ' : 'Next ') + fmt(p.start) + '\u2013' + fmt(p.end) + '  ' + (p.title || '') + (n ? '   \u00b7   Next ' + fmt(n.start) + '  ' + (n.title || '') : '');
+  // Line icons for the bar (24x24 viewBox, drawn with strokes so they follow the text colour).
+  const IC = {
+    play: '<path d="M7 5l12 7-12 7z"/>', pause: '<path d="M8 5v14M16 5v14"/>',
+    soundOn: '<path d="M4 9v6h4l5 4V5L8 9z"/><path d="M16.5 8.5a5 5 0 010 7M19 6a8.5 8.5 0 010 12"/>',
+    soundOff: '<path d="M4 9v6h4l5 4V5L8 9z"/><path d="M17 9l5 6M22 9l-5 6"/>',
+    heart: '<path d="M12 20s-7-4.6-9-9.2C1.7 7.4 3.6 4 7 4c2 0 3.5 1.1 5 3 1.5-1.9 3-3 5-3 3.4 0 5.3 3.4 4 6.8-2 4.6-9 9.2-9 9.2z"/>',
+    up: '<path d="M5 15l7-7 7 7"/>', down: '<path d="M5 9l7 7 7-7"/>',
+    left: '<path d="M15 5l-7 7 7 7"/>', right: '<path d="M9 5l7 7-7 7"/>',
+    list: '<path d="M4 6h16M4 12h16M4 18h16"/>',
+    exit: '<path d="M9 4H5a1 1 0 00-1 1v14a1 1 0 001 1h4"/><path d="M16 8l4 4-4 4M20 12H9"/>',
+    flag: '<path d="M5 21V4M5 4h11l-2 4 2 4H5"/>'
+  };
+  const icon = k => '<svg viewBox="0 0 24 24" aria-hidden="true">' + IC[k] + '</svg>';
+  function guideFor(c) { // {now, next} programmes of a channel (now may be null when the next one has not started)
+    const l = c.epgId && epg.get(c.epgId); if (!l) return null;
+    const t = Date.now(), i = l.findIndex(p => p.end > t); if (i < 0) return null;
+    const p = l[i], isNow = p.start <= t;
+    return { now: isNow ? p : null, first: p, next: isNow ? l[i + 1] : null, t };
+  }
+  function renderBarEpg(c) { // programme now (time, title, minutes left, red progress bar) and what comes next
+    const box = $('#fEpg'), g = guideFor(c);
+    const nowRow = box.querySelector('.fnow'), bar = box.querySelector('.fprog'), nextRow = box.querySelector('.fnext');
+    const put = (row, p, left) => {
+      row.hidden = !p;
+      if (!p) return;
+      row.querySelector('.ft').textContent = fmt(p.start) + ' \u2013 ' + fmt(p.end);
+      row.querySelector('.fn').textContent = p.title || '';
+      const l = row.querySelector('.fl'); if (l) l.textContent = left || '';
+    };
+    if (!g) { put(nowRow, null); bar.hidden = true; put(nextRow, null); box.hidden = !epg.size; if (epg.size) { nowRow.hidden = false; nowRow.querySelector('.ft').textContent = ''; nowRow.querySelector('.fn').textContent = 'No guide data for this channel'; nowRow.querySelector('.fl').textContent = ''; } return; }
+    box.hidden = false;
+    if (g.now) {
+      const mins = Math.max(1, Math.round((g.now.end - g.t) / 60000));
+      put(nowRow, g.now, mins >= 90 ? Math.floor(mins / 60) + ' h ' + (mins % 60) + ' min left' : mins + ' min left');
+      bar.hidden = false; bar.firstChild.style.width = Math.min(100, Math.max(0, (g.t - g.now.start) / (g.now.end - g.now.start) * 100)) + '%';
+      put(nextRow, g.next);
+    } else { put(nowRow, null); bar.hidden = true; put(nextRow, g.first); }
   }
   function updateBar(c) {
     if (!c) return;
     $('#fNum').textContent = c.dn || c.num || '';
     $('#fName').textContent = c.name;
     const multi = !!(c.srcs && c.srcs.length > 1);
-    $('#fSrc').textContent = (multi ? 'Source ' + (c.si + 1) + '/' + c.srcs.length + ' \u00b7 ' : '') + hostOf(c.url) + (deadN(c.url) >= DEAD_AFTER ? ' \u00b7 \u26a0 failing' : '');
-    $('#fEpg').textContent = nowNextText(c) || (epg.size ? 'No guide data for this channel' : '');
+    $('#fSrc').textContent = 'Stream #' + (multi ? (c.si + 1) + '/' + c.srcs.length : '1') + ' \u00b7 ' + hostOf(c.url) + (deadN(c.url) >= DEAD_AFTER ? ' \u00b7 \u26a0 failing' : '');
+    renderBarEpg(c);
+    const f = $('#fFav'); f.innerHTML = icon('heart'); f.classList.toggle('on', isFav(c));
+    $('#fSrcPrev').innerHTML = icon('left'); $('#fSrcNext').innerHTML = icon('right'); $('#fWrong').innerHTML = icon('flag');
+    $('#fChPrev').innerHTML = icon('up'); $('#fChNext').innerHTML = icon('down'); $('#fListBtn').innerHTML = icon('list'); $('#fExit').innerHTML = icon('exit');
     updateCtl();
     for (const id of ['#fSrcPrev', '#fSrcNext', '#fWrong']) $(id).disabled = !multi;
     if (listOpen) buildList();
@@ -215,8 +251,8 @@
   function isPaused() { return nativeFull() ? nPaused : fEl().paused; }
   function updateCtl() {
     const p = isPaused();
-    $('#fPause').innerHTML = p ? '&#9654; Play' : '&#10074;&#10074; Pause';
-    $('#fSound').innerHTML = soundOn ? '&#128266; Sound' : '&#128263; Muted';
+    $('#fPause').innerHTML = icon(p ? 'play' : 'pause'); $('#fPause').title = p ? 'Play (Space)' : 'Pause (Space)';
+    $('#fSound').innerHTML = icon(soundOn ? 'soundOn' : 'soundOff'); $('#fSound').title = soundOn ? 'Mute (M)' : 'Unmute (M)';
   }
   function togglePause() {
     if (nativeFull()) { nPaused = !nPaused; vsend(sid, nPaused ? 'pause' : 'play'); }
@@ -238,6 +274,7 @@
   $('#fPause').onclick = togglePause;
   $('#fSound').onclick = toggleSound;
   $('#fExit').onclick = () => closePlayer();
+  $('#fFav').onclick = () => { const c = view[cur]; if (!c) return; toggleFav(c); $('#fFav').classList.toggle('on', isFav(c)); updateGroupCounts(); showBar(); };
   player.addEventListener('mousemove', showBar);
   player.addEventListener('pointerdown', showBar);
   // Preview: choose another source of a merged channel

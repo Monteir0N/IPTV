@@ -57,3 +57,6 @@ Fullscreen no longer opens a second connection when the preview of the same chan
 - Tests: 53 passing (`npm test`).
 
 - Note from the user: the native player inside vypn is believed to be MVP (Modern Video Player). Not verified; useful when looking for what headers/codecs/ops it supports.
+
+## Update 2.20.0
+- Fullscreen bar redesigned: big channel tile, name, "Stream #n/m" with source arrows, icon buttons (pause, sound, favorite, channel up/down, list, exit), guide with minutes left, red progress bar and the next programme. Code: `95-fullscreen-bar.js` (icons `IC`, `renderBarEpg`), CSS `#fbar` in `style.css`. 54 tests.

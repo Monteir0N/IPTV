@@ -188,20 +188,28 @@
     <div class="frow">
       <span id="fNum"></span>
       <div class="finfo">
-        <div><b id="fName"></b><span id="fSrc"></span></div>
-        <div id="fEpg"></div>
+        <b id="fName"></b>
+        <div class="fsrc">
+          <span id="fSrc"></span>
+          <button id="fSrcPrev" class="ib sm" title="Previous source (Left arrow)" aria-label="Previous source"></button>
+          <button id="fSrcNext" class="ib sm" title="Next source (Right arrow)" aria-label="Next source"></button>
+          <button id="fWrong" class="ib sm" title="This source shows the wrong channel: mark it and move on" aria-label="Wrong channel"></button>
+        </div>
       </div>
       <div class="fbtns">
-        <button id="fSrcPrev" title="Previous source (Left arrow)">&#9664; Source</button>
-        <button id="fSrcNext" title="Next source (Right arrow)">Source &#9654;</button>
-        <button id="fWrong" title="This source shows the wrong channel: mark it and move on">&#10005; Wrong</button>
-        <button id="fChPrev" title="Previous channel (Up arrow)">&#9650; Channel</button>
-        <button id="fChNext" title="Next channel (Down arrow)">&#9660; Channel</button>
-        <button id="fPause" title="Pause / play (Space)">&#10074;&#10074; Pause</button>
-        <button id="fSound" title="Sound on / off (M)">&#128266; Sound</button>
-        <button id="fListBtn" title="Channels of this group (Enter)">&#9776; List</button>
-        <button id="fExit" title="Exit fullscreen (Esc)">&#10005; Exit</button>
+        <button id="fPause" class="ib" title="Pause / play (Space)" aria-label="Pause"></button>
+        <button id="fSound" class="ib" title="Sound on / off (M)" aria-label="Sound"></button>
+        <button id="fFav" class="ib" title="Favorite" aria-label="Favorite"></button>
+        <button id="fChPrev" class="ib" title="Previous channel (Up arrow)" aria-label="Previous channel"></button>
+        <button id="fChNext" class="ib" title="Next channel (Down arrow)" aria-label="Next channel"></button>
+        <button id="fListBtn" class="ib" title="Channels of this group (Enter)" aria-label="Channel list"></button>
+        <button id="fExit" class="ib" title="Exit fullscreen (Esc)" aria-label="Exit"></button>
       </div>
+    </div>
+    <div id="fEpg">
+      <div class="fnow"><span class="ft"></span><b class="fn"></b><span class="fl"></span></div>
+      <div class="fprog"><i></i></div>
+      <div class="fnext"><span class="ft"></span><span class="fn"></span></div>
     </div>
   </div>
 </section>

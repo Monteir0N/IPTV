@@ -49,8 +49,8 @@ module.exports = [
     await fullscreen(h);
     ok(await h.page.$eval('#fbar', b => !b.hidden && !b.classList.contains('hide')), 'bar visible on open');
     eq(await h.page.textContent('#fNum'), '1'); eq(await h.page.textContent('#fName'), 'Alpha');
-    has(await h.page.textContent('#fSrc'), 'Source 1/3');
-    eq(await h.page.$$eval('#fbar .fbtns button', b => b.length), 9);
+    has(await h.page.textContent('#fSrc'), 'Stream #1/3');
+    eq(await h.page.$$eval('#fbar .fbtns button', b => b.length), 7);
   }],
   ['fullscreen bar hides by itself and comes back on mouse move; double click on it does not close', async ({ open, ok }) => {
     const h = await open({ playlist: CH });
@@ -62,20 +62,20 @@ module.exports = [
     await h.page.dblclick('#fNum'); await h.sleep(300);
     ok(await h.page.$eval('#player', p => !p.hidden), 'still fullscreen');
   }],
-  ['fullscreen bar: now and next from the guide', async ({ open, has }) => {
+  ['fullscreen bar: now and next from the guide', async ({ open, has, ok }) => {
     const h = await open({ playlist: CH, epg: XML, caps: ['video', 'clientFetch'] });
     await h.waitFor(() => /\/\d/.test(document.querySelector('#groups').textContent), null, 10000);
     await h.all(); await h.clickRow('Gamma'); await h.sleep(1500); await h.emitVideo('playing'); await h.sleep(200);
     await h.page.dblclick('#pbox'); await h.sleep(300);
     const t = await h.page.textContent('#fEpg');
-    has(t, 'Now'); has(t, 'Evening news'); has(t, 'Next'); has(t, 'The film');
+    has(t, 'Evening news'); has(t, 'The film'); has(t, 'min left'); ok(await h.page.$eval('#fEpg .fprog', b => !b.hidden && parseFloat(b.firstChild.style.width) > 0), 'progress bar');
   }],
   ['fullscreen: Right/Left arrows and the Source buttons switch source', async ({ open, eq, has }) => {
     const h = await open({ playlist: CH });
     await fullscreen(h);
     await h.page.keyboard.press('ArrowRight'); await h.sleep(900);
     eq((await opens(h))[1], 'http://a2.example/alpha');
-    has(await h.page.textContent('#fSrc'), 'Source 2/3');
+    has(await h.page.textContent('#fSrc'), 'Stream #2/3');
     await h.page.click('#fSrcPrev'); await h.sleep(900);
     eq((await opens(h))[2], 'http://a1.example/alpha');
   }],
