@@ -23,6 +23,7 @@
     const eu = cfg.epg || playlistEpg;
     L.push('EPG source: ' + (eu ? hostOf(eu) + (cfg.epg ? '' : ' (from playlist)') : 'none'));
     L.push('Stream user-agent: ' + (cfg.ua ? cfg.ua : '(not set)') + ' \u00b7 referer: ' + (cfg.referer ? 'set' : '(not set)'));
+    L.push('Automatic player switch: ' + (autoEng ? 'on' : 'off') + (autoEng ? ' \u00b7 remembered for ' + engMem.size + ' channels' + (sel && engMem.get(favKey(sel)) ? ' (this channel: ' + engMem.get(favKey(sel)) + ')' : '') : ''));
     L.push('Sound: ' + (soundOn ? 'on' : 'off') + (autoMuted ? ' (browser started the stream muted; click or press a key to unmute)' : ''));
     L.push('Preview engine: ' + (nativePrev() ? 'native (host player)' : 'web (hls.js)'));
     L.push('Preview: ' + (info.preview || '-'));
@@ -64,12 +65,13 @@
     $('#rAll').classList.toggle('on', viewName === 'browse' && group === '');
     $('#rFav').classList.toggle('on', viewName === 'browse' && group === FAV);
     $('#rSet').classList.toggle('on', viewName === 'setup' || viewName === 'edit');
+    $('#rSettings').classList.toggle('on', viewName === 'settings');
     $('#rLog').classList.toggle('on', viewName === 'log');
   }
-  function screen(w) { // 'browse' | 'setup' | 'edit' | 'log'
+  function screen(w) { // 'browse' | 'setup' (manage playlists) | 'settings' | 'edit' | 'log'
     const was = viewName;
     viewName = w;
-    vBrowse.hidden = w !== 'browse'; setup.hidden = w !== 'setup'; edit.hidden = w !== 'edit'; vLog.hidden = w !== 'log';
+    vBrowse.hidden = w !== 'browse'; setup.hidden = w !== 'setup'; vSettings.hidden = w !== 'settings'; edit.hidden = w !== 'edit'; vLog.hidden = w !== 'log';
     syncRail();
     if (w === 'log') refreshLog();
     // the preview only plays while the channel browser is on screen
@@ -80,7 +82,7 @@
   function back() {
     if (!player.hidden) closePlayer();
     else if (viewName === 'edit') { if (lists.length) showManager(); }
-    else if (viewName === 'setup' || viewName === 'log') { if (lists.length) screen('browse'); }
+    else if (viewName === 'setup' || viewName === 'settings' || viewName === 'log') { if (lists.length) screen('browse'); }
     updateDepth();
   }
   addEventListener('mhubback', back);

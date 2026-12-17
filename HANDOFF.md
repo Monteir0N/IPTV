@@ -47,7 +47,7 @@ Fullscreen no longer opens a second connection when the preview of the same chan
 ## Open issues
 1. *(Resolved)* The custom EPG that reported "EPG failed" was a test link that was not publicly reachable; a public URL works. Still worth doing: have the Log show why each of the three EPG routes failed (status, content type, first bytes).
 2. **Native player cannot be scaled into the preview box** (host ignores zoom < 1), so a native preview shows an unscaled picture. The player is now chosen manually with the "Player" button in the left bar (native or hls.js), remembered per playlist (kv pmode:<playlistId>). Native mode makes one attempt only (the provider refuses rapid reconnects); hls mode tries proxy and hybrid routes, remembered one first (kv route:<playlistId>). Fullscreen uses the chosen player.
-3. **MediaError 4** on some channels = unsupported codec, dead or blocked stream. An automatic engine fallback was offered, not implemented.
+3. **MediaError 4** on some channels = unsupported codec, dead or blocked stream. Optional automatic player switch implemented in 2.21.0 (Settings > Player, default off): see below.
 4. Check the version in the top bar after every deploy (currently v2.15.0) to be sure the new file is live.
 
 
@@ -60,3 +60,8 @@ Fullscreen no longer opens a second connection when the preview of the same chan
 
 ## Update 2.20.0
 - Fullscreen bar redesigned: big channel tile, name, "Stream #n/m" with source arrows, icon buttons (pause, sound, favorite, channel up/down, list, exit), guide with minutes left, red progress bar and the next programme. Code: `95-fullscreen-bar.js` (icons `IC`, `renderBarEpg`), CSS `#fbar` in `style.css`. 54 tests.
+
+## Update 2.21.0
+- Left rail: **Manage playlists** (folder icon; only add/edit/remove playlists, view `setup`) and **Settings** (gear icon, directly above Player; view `settings`, section `#vSettings`: guide refresh, merge/hide failing, automatic player switch, backup, version).
+- Automatic player switch (kv `autoeng`, default off): when a preview fails with a codec/format error (not HTTP/network), the other player (native <-> hls.js) is tried once after ZAP_WAIT; the one that works is remembered per channel (kv `eng:<playlistId>`, `engMem`, `engineFor(c)` in 90-engine-preview.js). Fullscreen follows the preview's engine. Log shows its state. Not tested against a real provider.
+- 58 tests.

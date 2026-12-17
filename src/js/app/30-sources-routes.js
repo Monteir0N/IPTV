@@ -24,6 +24,7 @@
   let srcPref = new Map();  // merge key -> stream url the user picked (kv sp:<playlistId>); that source goes first
   const saveSrcPref = () => { while (srcPref.size > 3000) srcPref.delete(srcPref.keys().next().value); if (activeId) kv.set('sp:' + activeId, JSON.stringify(Object.fromEntries(srcPref))); };
   let mergeDup = (await kv.get('merge')) !== '0';     // default on
+  let autoEng = (await kv.get('autoeng')) === '1';  // automatic player switch on codec/format errors (default off)
   let hideDead = (await kv.get('hidedead')) === '1';  // default off
   function applySource(c, i) { c.si = i; c.url = c.srcs[i].url; c.headers = c.srcs[i].headers; }
   function mergeChannels(list) {

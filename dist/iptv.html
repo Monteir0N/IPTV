@@ -195,8 +195,8 @@ if (!window.mhub) window.mhub = { ready: Promise.resolve(false), hosted: false, 
   html.nprev #pv{display:none}
 
   /* settings, edit, log */
-  #setup,#edit,#vLog{flex:1;min-width:0;overflow:auto;padding:18px;display:grid;gap:12px;align-content:start;max-width:720px;margin:0 auto;width:100%}
-  #setup label,#edit label{display:grid;gap:4px;color:var(--mut)}
+  #setup,#vSettings,#edit,#vLog{flex:1;min-width:0;overflow:auto;padding:18px;display:grid;gap:12px;align-content:start;max-width:720px;margin:0 auto;width:100%}
+  #vSettings label,#setup label,#edit label{display:grid;gap:4px;color:var(--mut)}
   #plist{display:grid;gap:8px}
   #eErr{color:var(--bad);margin:0}
   #logText{background:#0b101b;border-radius:10px;padding:12px;margin:0;white-space:pre-wrap;word-break:break-word;font:12px/1.5 ui-monospace,Menlo,Consolas,monospace;color:#cfd8ea}
@@ -292,15 +292,16 @@ if (!window.mhub) window.mhub = { ready: Promise.resolve(false), hosted: false, 
     <div id="clock">--:--</div>
     <div id="brand"><b>My Web IPTV Player</b><span id="ver"></span></div>
     <div id="state"><i id="dot" class="load"></i><span id="stateText">Starting&hellip;</span></div>
-    <button id="curList" title="Playlists and settings"><span class="mut">Current list:</span> <b id="curName">&mdash;</b> <span id="curInfo" class="mut"></span></button>
+    <button id="curList" title="Manage playlists"><span class="mut">Current list:</span> <b id="curName">&mdash;</b> <span id="curInfo" class="mut"></span></button>
   </header>
 
   <div id="body">
     <nav id="rail">
-      <button id="rSet" title="Manage playlists"><em>&#9881;</em><span>Manage playlists</span></button>
+      <button id="rSet" title="Manage playlists: add, edit or remove playlists"><em>&#128193;</em><span>Manage playlists</span></button>
       <button id="rAll" title="All channels"><em>&#128250;</em><span>All</span></button>
       <button id="rFav" title="Favorites"><em>&#9829;</em><span>Favorites</span></button>
       <button id="rReload" title="Reload playlist"><em>&#10227;</em><span>Reload</span></button>
+      <button id="rSettings" title="Settings"><em>&#9881;</em><span>Settings</span></button>
       <button id="rPlayer" title="Switch the player used for preview and fullscreen"><em>&#9654;</em><span>Player</span></button>
       <button id="rLog" title="Log"><em>&#128203;</em><span>Log</span></button>
     </nav>
@@ -344,25 +345,32 @@ if (!window.mhub) window.mhub = { ready: Promise.resolve(false), hosted: false, 
         </aside>
       </section>
 
-      <!-- Settings: playlist manager -->
+      <!-- Manage playlists: add, edit, remove -->
       <section id="setup" hidden>
-        <h2>Settings</h2>
-        <h3>Playlists</h3>
+        <h2>Manage playlists</h2>
         <div id="plist"></div>
         <button id="addPl">+ Add playlist</button>
         <button id="addFree">Add FREE IPTV List from IPTV.ORG</button>
+      </section>
+
+      <!-- Settings -->
+      <section id="vSettings" hidden>
+        <h2>Settings</h2>
+        <h3>Guide</h3>
         <button id="epgRefresh">Refresh guide now</button>
         <h3>Channels</h3>
         <button id="mergeBtn"></button>
         <p class="mut">Entries with the same tvg-id (or the same group and name) show as one channel. If a source fails, the next one is tried automatically.</p>
         <button id="hideDeadBtn"></button> <button id="clearDead">Clear failure marks</button>
         <p class="mut">A source that fails twice in a row (all routes) is dimmed and marked &#9888;; a success clears the mark.</p>
+        <h3>Player</h3>
+        <button id="autoEngBtn"></button>
+        <p class="mut">The player (native or hls.js) is chosen with the Player button in the left bar and remembered per playlist. With automatic switching on, a channel that fails with a codec or format error is tried once with the other player, and the one that works is remembered for that channel.</p>
         <h3>Backup</h3>
         <button id="bkExport">Export settings</button> <button id="bkFileBtn">Import from file&hellip;</button> <button id="bkApply" hidden>Import the settings in the box</button>
         <input id="bkFile" type="file" accept=".json,application/json" hidden>
         <textarea id="bkText" hidden spellcheck="false" placeholder="Exported settings appear here. To import, choose a file or paste the text here."></textarea>
         <p id="bkMsg" class="mut">Playlists, favorites, starred groups and player choices. The file contains your playlist URLs, which may include passwords: keep it private.</p>
-        <p class="mut">The player (native or hls.js) is chosen with the Player button in the left bar and remembered per playlist.</p>
         <p class="mut">Saved on this device only, never in the uploaded files.</p>
         <p id="verFull" class="mut"></p>
       </section>
@@ -551,7 +559,7 @@ function epgWorkerMain() {
 // [src/js/app] 10-core.js: core: version, storage helpers (kv, IndexedDB). Part of ONE closure (joined by build.js), see README.md.
 (async () => {
   // Bump this on every change so you can verify a new deploy is live (top bar and Log).
-  const VERSION = '2.20.0 \u00b7 2026-12-17'; // 2.20.0: redesigned fullscreen bar (icons, big channel tile, guide with progress bar, favorite button); 2.19.0: pause/sound/exit buttons in the fullscreen bar, one sound state for every stream (fixes lost sound after switching), code split into src/; 2.18.0: source switching in preview, fullscreen navigation bar with channel list; 2.17.0: failing-link marks, duplicate sources with failover, settings backup/restore; 2.16.0: favorites by stable key (tvg-id / group+name), route table + per-channel route memory; 2.15.0: search applied by button/Enter with icon, LIVE/Soon button, new placeholder; 2.14.1: always leave fullscreen when the player closes; 2.14.0: double click opens/closes fullscreen, Up/Down zap, no preview/fullscreen buttons, 0.5 s zap pause; 2.13.0: fullscreen reuses the preview's connection; 2.12.0: groups show total/EPG-matched counts; 2.11.0: EPG matching also uses tvg-name and ignores country tags/quality words; 2.10.1: native preview uses the same headers as fullscreen; 2.10.0: manual Player toggle in the rail, remembered per playlist; Manage playlists button on top; 2.9.0: route order native, hybrid, proxy; 1 s before each attempt; remembered per playlist; 2.8.0: automatic engine (hls.js then native) shared by preview and fullscreen; 2.7.9: fullscreen waits 1.3 s after a running preview; 2.7.8: hybrid preview route (playlist via bridge, segments via proxy); 2.7.7: Log lists every preview attempt; 2.7.6: preview tries proxy, proxy+VLC UA, then bridge; 2.7.5: Log shows what the bridge returned for a segment; 2.7.4: preview retry uses mhub.fetch bridge route; 2.7.3: preview defaults to hls.js; 2.7.2: zoom re-send; 2.7.1: comments only
+  const VERSION = '2.21.0 \u00b7 2026-12-17'; // 2.21.0: Manage playlists and Settings are separate screens, optional automatic player switch on codec errors (per-channel memory); 2.20.0: redesigned fullscreen bar (icons, big channel tile, guide with progress bar, favorite button); 2.19.0: pause/sound/exit buttons in the fullscreen bar, one sound state for every stream (fixes lost sound after switching), code split into src/; 2.18.0: source switching in preview, fullscreen navigation bar with channel list; 2.17.0: failing-link marks, duplicate sources with failover, settings backup/restore; 2.16.0: favorites by stable key (tvg-id / group+name), route table + per-channel route memory; 2.15.0: search applied by button/Enter with icon, LIVE/Soon button, new placeholder; 2.14.1: always leave fullscreen when the player closes; 2.14.0: double click opens/closes fullscreen, Up/Down zap, no preview/fullscreen buttons, 0.5 s zap pause; 2.13.0: fullscreen reuses the preview's connection; 2.12.0: groups show total/EPG-matched counts; 2.11.0: EPG matching also uses tvg-name and ignores country tags/quality words; 2.10.1: native preview uses the same headers as fullscreen; 2.10.0: manual Player toggle in the rail, remembered per playlist; Manage playlists button on top; 2.9.0: route order native, hybrid, proxy; 1 s before each attempt; remembered per playlist; 2.8.0: automatic engine (hls.js then native) shared by preview and fullscreen; 2.7.9: fullscreen waits 1.3 s after a running preview; 2.7.8: hybrid preview route (playlist via bridge, segments via proxy); 2.7.7: Log lists every preview attempt; 2.7.6: preview tries proxy, proxy+VLC UA, then bridge; 2.7.5: Log shows what the bridge returned for a segment; 2.7.4: preview retry uses mhub.fetch bridge route; 2.7.3: preview defaults to hls.js; 2.7.2: zoom re-send; 2.7.1: comments only
 
   const $ = s => document.querySelector(s);
   $('#ver').textContent = 'v' + VERSION.split(' ')[0];
@@ -673,6 +681,8 @@ function epgWorkerMain() {
   const HLS_ORDER = ['proxy', 'hybrid']; // default order of the hls.js routes
   // Remembered hls.js route per channel (key = favKey), persisted per playlist (kv key rt:<playlistId>).
   let routeMem = new Map();
+  let engMem = new Map(); // channel key -> 'native' | 'hls': the player that worked after an automatic switch (kv eng:<playlist>)
+  const saveEng = () => { if (activeId) kv.set('eng:' + activeId, JSON.stringify(Object.fromEntries([...engMem].slice(-3000)))); };
   const saveRoutes = () => { // keep the newest 3000 entries
     while (routeMem.size > 3000) routeMem.delete(routeMem.keys().next().value);
     if (activeId) kv.set('rt:' + activeId, JSON.stringify(Object.fromEntries(routeMem)));
@@ -703,6 +713,7 @@ function epgWorkerMain() {
   let srcPref = new Map();  // merge key -> stream url the user picked (kv sp:<playlistId>); that source goes first
   const saveSrcPref = () => { while (srcPref.size > 3000) srcPref.delete(srcPref.keys().next().value); if (activeId) kv.set('sp:' + activeId, JSON.stringify(Object.fromEntries(srcPref))); };
   let mergeDup = (await kv.get('merge')) !== '0';     // default on
+  let autoEng = (await kv.get('autoeng')) === '1';  // automatic player switch on codec/format errors (default off)
   let hideDead = (await kv.get('hidedead')) === '1';  // default off
   function applySource(c, i) { c.si = i; c.url = c.srcs[i].url; c.headers = c.srcs[i].headers; }
   function mergeChannels(list) {
@@ -797,7 +808,7 @@ function epgWorkerMain() {
   let epgToken = 0, epgWorker = null, scope = 'now';
   let editId = null, delArmed = false, viewName = 'browse';
   const NOGROUP = '\u0001', FAV = '\u2665';
-  const app = $('#app'), vBrowse = $('#vBrowse'), setup = $('#setup'), edit = $('#edit'), vLog = $('#vLog');
+  const app = $('#app'), vBrowse = $('#vBrowse'), setup = $('#setup'), vSettings = $('#vSettings'), edit = $('#edit'), vLog = $('#vLog');
   const player = $('#player'), video = $('#video'), pv = $('#pv');
 
   // ---------- Small helpers ----------
@@ -876,6 +887,7 @@ function epgWorkerMain() {
     const eu = cfg.epg || playlistEpg;
     L.push('EPG source: ' + (eu ? hostOf(eu) + (cfg.epg ? '' : ' (from playlist)') : 'none'));
     L.push('Stream user-agent: ' + (cfg.ua ? cfg.ua : '(not set)') + ' \u00b7 referer: ' + (cfg.referer ? 'set' : '(not set)'));
+    L.push('Automatic player switch: ' + (autoEng ? 'on' : 'off') + (autoEng ? ' \u00b7 remembered for ' + engMem.size + ' channels' + (sel && engMem.get(favKey(sel)) ? ' (this channel: ' + engMem.get(favKey(sel)) + ')' : '') : ''));
     L.push('Sound: ' + (soundOn ? 'on' : 'off') + (autoMuted ? ' (browser started the stream muted; click or press a key to unmute)' : ''));
     L.push('Preview engine: ' + (nativePrev() ? 'native (host player)' : 'web (hls.js)'));
     L.push('Preview: ' + (info.preview || '-'));
@@ -917,12 +929,13 @@ function epgWorkerMain() {
     $('#rAll').classList.toggle('on', viewName === 'browse' && group === '');
     $('#rFav').classList.toggle('on', viewName === 'browse' && group === FAV);
     $('#rSet').classList.toggle('on', viewName === 'setup' || viewName === 'edit');
+    $('#rSettings').classList.toggle('on', viewName === 'settings');
     $('#rLog').classList.toggle('on', viewName === 'log');
   }
-  function screen(w) { // 'browse' | 'setup' | 'edit' | 'log'
+  function screen(w) { // 'browse' | 'setup' (manage playlists) | 'settings' | 'edit' | 'log'
     const was = viewName;
     viewName = w;
-    vBrowse.hidden = w !== 'browse'; setup.hidden = w !== 'setup'; edit.hidden = w !== 'edit'; vLog.hidden = w !== 'log';
+    vBrowse.hidden = w !== 'browse'; setup.hidden = w !== 'setup'; vSettings.hidden = w !== 'settings'; edit.hidden = w !== 'edit'; vLog.hidden = w !== 'log';
     syncRail();
     if (w === 'log') refreshLog();
     // the preview only plays while the channel browser is on screen
@@ -933,7 +946,7 @@ function epgWorkerMain() {
   function back() {
     if (!player.hidden) closePlayer();
     else if (viewName === 'edit') { if (lists.length) showManager(); }
-    else if (viewName === 'setup' || viewName === 'log') { if (lists.length) screen('browse'); }
+    else if (viewName === 'setup' || viewName === 'settings' || viewName === 'log') { if (lists.length) screen('browse'); }
     updateDepth();
   }
   addEventListener('mhubback', back);
@@ -1198,7 +1211,6 @@ function epgWorkerMain() {
   }
   function showManager() {
     renderLists();
-    $('#epgRefresh').hidden = !lists.length;
     screen('setup');
     const first = $('#plist .ch'); (first || $('#addPl')).focus();
   }
@@ -1222,7 +1234,15 @@ function epgWorkerMain() {
   $('#addPl').onclick = () => showEdit(null);
   // One tap adds the free public IPTV.ORG list (grouped by country). If it is already in the list, it is just opened.
   // ---- Channel options ----
+  function showSettings() {
+    $('#epgRefresh').hidden = !lists.length;
+    $('#autoEngBtn').onclick = () => { autoEng = !autoEng; kv.set('autoeng', autoEng ? '1' : '0'); updateToggles(); refreshLog(); };
+  updateToggles();
+    screen('settings');
+    $('#mergeBtn').focus();
+  }
   function updateToggles() {
+    $('#autoEngBtn').textContent = 'Automatic player switch on codec errors: ' + (autoEng ? 'On' : 'Off');
     $('#mergeBtn').textContent = 'Merge duplicate channels: ' + (mergeDup ? 'On' : 'Off');
     $('#hideDeadBtn').textContent = 'Hide failing channels: ' + (hideDead ? 'On' : 'Off');
   }
@@ -1242,11 +1262,11 @@ function epgWorkerMain() {
   updateToggles();
 
   // ---- Backup / restore (settings only; the guide cache is downloaded again) ----
-  const BK_KEY = /^(lists|active|favs|sort|merge|hidedead|(?:sg|pmode|route|rt|sp):[A-Za-z0-9_-]{1,64})$/; // keys an import may write
+  const BK_KEY = /^(lists|active|favs|sort|merge|hidedead|autoeng|(?:sg|pmode|route|rt|sp|eng):[A-Za-z0-9_-]{1,64})$/; // keys an import may write
   const bkMsg = t => { $('#bkMsg').textContent = t; };
   async function bkCollect() {
-    const keys = ['lists', 'active', 'favs', 'sort', 'merge', 'hidedead'];
-    for (const l of lists) for (const pre of ['sg', 'pmode', 'route', 'rt', 'sp']) keys.push(pre + ':' + l.id);
+    const keys = ['lists', 'active', 'favs', 'sort', 'merge', 'hidedead', 'autoeng'];
+    for (const l of lists) for (const pre of ['sg', 'pmode', 'route', 'rt', 'sp', 'eng']) keys.push(pre + ':' + l.id);
     const data = {};
     for (const k of keys) { const v = await kv.get(k); if (typeof v === 'string' && v) data[k] = v; }
     return { app: 'my-web-iptv-player', format: 1, version: VERSION.split(' ')[0], exported: new Date().toISOString(), data };
@@ -1354,6 +1374,7 @@ function epgWorkerMain() {
     const pid = activeId;
     playlistRoute = (await kv.get('route:' + pid)) || '';
     routeMem = new Map(Object.entries(parse(await kv.get('rt:' + pid), {}) || {}));
+    engMem = new Map(Object.entries(parse(await kv.get('eng:' + pid), {}) || {}));
     playerMode = (await kv.get('pmode:' + pid)) === 'hls' ? 'hls' : 'native';
     updatePlayerBtn();
     resetState();
@@ -1641,10 +1662,20 @@ function epgWorkerMain() {
   function pClose() { pPlaying = false; pEng.close(); pStopNative(); }
   // Effective mode (native needs the host's video capability).
   const useNative = () => playerMode === 'native' && canNative();
+  // Player for one channel: the playlist's chosen player, unless an automatic switch is in progress (c._engSw) or an earlier
+  // switch worked for this channel (engMem, only while automatic switching is on).
+  function engineFor(c) {
+    let m = c && c._engSw; if (!m && autoEng && c) m = engMem.get(favKey(c));
+    if (m === 'native') return canNative() ? 'native' : 'hls';
+    if (m === 'hls') return 'hls';
+    return useNative() ? 'native' : 'hls';
+  }
+  // Errors that mean "this player cannot decode it" (not a refusal or a network problem): worth trying the other player.
+  const codecError = msg => !/HTTP|40\d|50\d|network|timeout|timed out|refused|reset|abort|Failed to fetch/i.test(msg || '');
   // Routes to try, in order. Native mode = just native. hls mode = the route that last worked for THIS channel,
   // then the one that last worked for the playlist, then the default order.
   function routeOrder(c) {
-    if (useNative()) return ['native'];
+    if (engineFor(c) === 'native') return ['native'];
     const o = HLS_ORDER.filter(r => ROUTES[r].ok());
     for (const r of [playlistRoute, c && routeMem.get(favKey(c))]) // (channel memory ends up first)
       if (r && o.includes(r)) { o.splice(o.indexOf(r), 1); o.unshift(r); }
@@ -1714,15 +1745,26 @@ function epgWorkerMain() {
       pTimer = setTimeout(() => { if (sel === c && player.hidden && !vBrowse.hidden) pOpen(c, pTry); }, 1000);
       refreshLog(); return;
     }
+    if (autoEng && !c._engSw && codecError(msg) && (pNativeNow || canNative())) { // codec/format error: try the other player once
+      const was = pNativeNow ? 'native' : 'hls';
+      c._engSw = was === 'native' ? 'hls' : 'native';
+      info.err = 'Preview: ' + msg + ' - switching player to ' + c._engSw;
+      info.preview = c.name + ' \u00b7 switching to ' + (c._engSw === 'native' ? 'native' : 'hls.js') + ' player';
+      setPMsg('Trying the other player\u2026');
+      pTry = 0; pOrder = routeOrder(c); pClose(); clearTimeout(pTimer);
+      pTimer = setTimeout(() => { if (sel === c && player.hidden && !vBrowse.hidden) pOpen(c, 0); }, ZAP_WAIT);
+      refreshLog(); return;
+    }
     if (nextSource(c)) { // every route failed for this source: count it and try the next duplicate source
       markRow(c);
       info.err = 'Preview: source failed (' + msg + '), trying backup ' + (c.si + 1) + '/' + c.srcs.length;
       info.preview = c.name + ' \u00b7 trying backup source ' + (c.si + 1) + '/' + c.srcs.length;
       setPMsg('Source failed, trying backup ' + (c.si + 1) + '/' + c.srcs.length + '\u2026');
-      pTry = 0; pOrder = routeOrder(c); pClose(); clearTimeout(pTimer);
+      c._engSw = null; pTry = 0; pOrder = routeOrder(c); pClose(); clearTimeout(pTimer);
       pTimer = setTimeout(() => { if (sel === c && player.hidden && !vBrowse.hidden) pOpen(c, 0); }, 1000);
       refreshLog(); return;
     }
+    c._engSw = null;
     markRow(c);
     info.err = 'Preview: ' + msg;
     info.preview = c.name + ' \u00b7 error: ' + msg;
@@ -1736,6 +1778,10 @@ function epgWorkerMain() {
       markOk(sel.url); sel._tried = null;
       if (sel.si && !sel._manual) { sel.srcs.unshift(sel.srcs.splice(sel.si, 1)[0]); sel.si = 0; } // the backup that worked becomes the first source (not after a manual pick)
       markRow(sel);
+    }
+    if (sel && autoEng) { // remember a player that only works after a switch (and forget it when the chosen player works again)
+      const k = favKey(sel), m = pNativeNow ? 'native' : 'hls', base = useNative() ? 'native' : 'hls';
+      if (m !== base ? engMem.get(k) !== m : engMem.has(k)) { if (m !== base) { engMem.delete(k); engMem.set(k, m); } else engMem.delete(k); saveEng(); }
     }
     if (ROUTES[pRoute].hls && sel) { // remember the hls.js route that worked: for this channel and as the playlist's default
       if (routeMem.get(favKey(sel)) !== pRoute) { routeMem.delete(favKey(sel)); routeMem.set(favKey(sel), pRoute); saveRoutes(); }
@@ -1825,7 +1871,7 @@ function epgWorkerMain() {
     // Same engine as the preview used: if hls.js played the preview, fullscreen uses hls.js too (same route and
     // VLC user-agent); if only the native player worked (or nothing was previewed), use the native player.
     const w = winMap.get(c.url);
-    const fr = useNative() ? 'native' : ((w && ROUTES[w.route] && ROUTES[w.route].hls && w.route) || routeOrder(c)[0]); // chosen player; for hls the route that played the preview
+    const fr = engineFor(c) === 'native' ? 'native' : ((w && ROUTES[w.route] && ROUTES[w.route].hls && w.route) || routeOrder(c)[0]); // chosen player; for hls the route that played the preview
     if (ROUTES[fr].hls && !a0.triedNative) {
       active.headers = previewHeaders(c, true);
       fEng.open(c, active.headers, ROUTES[fr].mode);
@@ -2103,6 +2149,7 @@ function epgWorkerMain() {
   $('#rFav').onclick = () => { screen('browse'); setGroup(FAV); };
   $('#rReload').onclick = load;
   $('#rSet').onclick = showManager;
+  $('#rSettings').onclick = showSettings;
   $('#rLog').onclick = () => screen('log');
   $('#rPlayer').onclick = () => { // toggle native <-> hls.js, remember it for this playlist, restart the preview
     playerMode = useNative() ? 'hls' : 'native';

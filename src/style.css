@@ -109,8 +109,8 @@
   html.nprev #pv{display:none}
 
   /* settings, edit, log */
-  #setup,#edit,#vLog{flex:1;min-width:0;overflow:auto;padding:18px;display:grid;gap:12px;align-content:start;max-width:720px;margin:0 auto;width:100%}
-  #setup label,#edit label{display:grid;gap:4px;color:var(--mut)}
+  #setup,#vSettings,#edit,#vLog{flex:1;min-width:0;overflow:auto;padding:18px;display:grid;gap:12px;align-content:start;max-width:720px;margin:0 auto;width:100%}
+  #vSettings label,#setup label,#edit label{display:grid;gap:4px;color:var(--mut)}
   #plist{display:grid;gap:8px}
   #eErr{color:var(--bad);margin:0}
   #logText{background:#0b101b;border-radius:10px;padding:12px;margin:0;white-space:pre-wrap;word-break:break-word;font:12px/1.5 ui-monospace,Menlo,Consolas,monospace;color:#cfd8ea}

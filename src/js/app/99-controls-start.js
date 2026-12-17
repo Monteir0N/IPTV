@@ -4,6 +4,7 @@
   $('#rFav').onclick = () => { screen('browse'); setGroup(FAV); };
   $('#rReload').onclick = load;
   $('#rSet').onclick = showManager;
+  $('#rSettings').onclick = showSettings;
   $('#rLog').onclick = () => screen('log');
   $('#rPlayer').onclick = () => { // toggle native <-> hls.js, remember it for this playlist, restart the preview
     playerMode = useNative() ? 'hls' : 'native';

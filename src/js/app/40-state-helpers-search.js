@@ -22,7 +22,7 @@
   let epgToken = 0, epgWorker = null, scope = 'now';
   let editId = null, delArmed = false, viewName = 'browse';
   const NOGROUP = '\u0001', FAV = '\u2665';
-  const app = $('#app'), vBrowse = $('#vBrowse'), setup = $('#setup'), edit = $('#edit'), vLog = $('#vLog');
+  const app = $('#app'), vBrowse = $('#vBrowse'), setup = $('#setup'), vSettings = $('#vSettings'), edit = $('#edit'), vLog = $('#vLog');
   const player = $('#player'), video = $('#video'), pv = $('#pv');
 
   // ---------- Small helpers ----------

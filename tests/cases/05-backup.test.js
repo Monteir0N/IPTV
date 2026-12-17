@@ -3,7 +3,7 @@ const CH = [{ name: 'A', group: 'G', url: 'http://a.example/a' }];
 module.exports = [
   ['export contains the settings and the version', async ({ open, eq, ok, has }) => {
     const h = await open({ playlist: CH, store: { favs: '["id:x"]', 'pmode:p1': 'hls', 'rt:p1': '{"id:x":"hybrid"}', 'sg:p1': '["G"]' } });
-    await h.screen('#rSet'); await h.page.click('#bkExport'); await h.sleep(300);
+    await h.screen('#rSettings'); await h.page.click('#bkExport'); await h.sleep(300);
     const obj = JSON.parse(await h.page.inputValue('#bkText'));
     eq(obj.app, 'my-web-iptv-player');
     has(obj.version, '2.');
@@ -12,7 +12,7 @@ module.exports = [
   }],
   ['import needs two presses and only writes known keys', async ({ open, eq, has }) => {
     const h = await open({ playlist: CH }); h.allowErrors = true; // the page reloads after a successful import
-    await h.screen('#rSet');
+    await h.screen('#rSettings');
     await h.page.click('#bkFileBtn').catch(() => {});
     await h.page.evaluate(() => { const t = document.querySelector('#bkText'); t.hidden = false; });
     await h.page.fill('#bkText', JSON.stringify({ app: 'my-web-iptv-player', format: 1, data: {
@@ -29,7 +29,7 @@ module.exports = [
     }
   }],
   ['bad input is refused with a message', async ({ open, has }) => {
-    const h = await open({ playlist: CH }); await h.screen('#rSet');
+    const h = await open({ playlist: CH }); await h.screen('#rSettings');
     await h.page.evaluate(() => { document.querySelector('#bkText').hidden = false; });
     await h.page.fill('#bkText', 'not json'); await h.page.click('#bkApply', { force: true });
     has(await h.page.textContent('#bkMsg'), 'not valid');

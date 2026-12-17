@@ -21,6 +21,7 @@
     const pid = activeId;
     playlistRoute = (await kv.get('route:' + pid)) || '';
     routeMem = new Map(Object.entries(parse(await kv.get('rt:' + pid), {}) || {}));
+    engMem = new Map(Object.entries(parse(await kv.get('eng:' + pid), {}) || {}));
     playerMode = (await kv.get('pmode:' + pid)) === 'hls' ? 'hls' : 'native';
     updatePlayerBtn();
     resetState();

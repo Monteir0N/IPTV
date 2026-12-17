@@ -18,9 +18,9 @@ module.exports = [
   }],
   ['merging can be switched off and on without reloading', async ({ open, eq }) => {
     const h = await open({ playlist: CH });
-    await h.screen('#rSet'); await h.page.click('#mergeBtn'); await h.all();
+    await h.screen('#rSettings'); await h.page.click('#mergeBtn'); await h.all();
     eq((await h.names()).length, 5);
-    await h.screen('#rSet'); await h.page.click('#mergeBtn'); await h.all();
+    await h.screen('#rSettings'); await h.page.click('#mergeBtn'); await h.all();
     eq((await h.names()).length, 3);
     eq((await h.store()).merge, '1');
   }],
@@ -52,9 +52,9 @@ module.exports = [
     const h = await open({ playlist: CH, store: { 'dead:p1': JSON.stringify({ 'http://a.example/alpha.m3u8': { n: 2, t: 1 } }) } });
     await h.all();
     ok((await h.rows())[0].dead, 'Alpha is dimmed');
-    await h.screen('#rSet'); await h.page.click('#hideDeadBtn'); await h.all();
+    await h.screen('#rSettings'); await h.page.click('#hideDeadBtn'); await h.all();
     eq(await h.names(), ['Beta', 'Sport TV 1 HD'], 'failing channel hidden');
-    await h.screen('#rSet'); await h.page.click('#clearDead'); await h.all();
+    await h.screen('#rSettings'); await h.page.click('#clearDead'); await h.all();
     eq((await h.names()).length, 3);
     await h.sleep(700); // the marks are saved 0.5 s after the last change
     eq(JSON.parse((await h.store())['dead:p1'] || '{}'), {});

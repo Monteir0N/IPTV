@@ -18,7 +18,7 @@ module.exports = [
   }],
   ['version is shown in Settings', async ({ open, has }) => {
     const h = await open({ playlist: CH });
-    await h.screen('#rSet');
+    await h.screen('#rSettings');
     has(await h.page.textContent('#verFull'), '2.');
   }],
   ['channel numbers restart at 1 inside each group', async ({ open, eq }) => {

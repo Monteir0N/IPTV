@@ -27,7 +27,7 @@
     // Same engine as the preview used: if hls.js played the preview, fullscreen uses hls.js too (same route and
     // VLC user-agent); if only the native player worked (or nothing was previewed), use the native player.
     const w = winMap.get(c.url);
-    const fr = useNative() ? 'native' : ((w && ROUTES[w.route] && ROUTES[w.route].hls && w.route) || routeOrder(c)[0]); // chosen player; for hls the route that played the preview
+    const fr = engineFor(c) === 'native' ? 'native' : ((w && ROUTES[w.route] && ROUTES[w.route].hls && w.route) || routeOrder(c)[0]); // chosen player; for hls the route that played the preview
     if (ROUTES[fr].hls && !a0.triedNative) {
       active.headers = previewHeaders(c, true);
       fEng.open(c, active.headers, ROUTES[fr].mode);

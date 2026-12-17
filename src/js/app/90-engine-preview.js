@@ -120,10 +120,20 @@
   function pClose() { pPlaying = false; pEng.close(); pStopNative(); }
   // Effective mode (native needs the host's video capability).
   const useNative = () => playerMode === 'native' && canNative();
+  // Player for one channel: the playlist's chosen player, unless an automatic switch is in progress (c._engSw) or an earlier
+  // switch worked for this channel (engMem, only while automatic switching is on).
+  function engineFor(c) {
+    let m = c && c._engSw; if (!m && autoEng && c) m = engMem.get(favKey(c));
+    if (m === 'native') return canNative() ? 'native' : 'hls';
+    if (m === 'hls') return 'hls';
+    return useNative() ? 'native' : 'hls';
+  }
+  // Errors that mean "this player cannot decode it" (not a refusal or a network problem): worth trying the other player.
+  const codecError = msg => !/HTTP|40\d|50\d|network|timeout|timed out|refused|reset|abort|Failed to fetch/i.test(msg || '');
   // Routes to try, in order. Native mode = just native. hls mode = the route that last worked for THIS channel,
   // then the one that last worked for the playlist, then the default order.
   function routeOrder(c) {
-    if (useNative()) return ['native'];
+    if (engineFor(c) === 'native') return ['native'];
     const o = HLS_ORDER.filter(r => ROUTES[r].ok());
     for (const r of [playlistRoute, c && routeMem.get(favKey(c))]) // (channel memory ends up first)
       if (r && o.includes(r)) { o.splice(o.indexOf(r), 1); o.unshift(r); }
@@ -193,15 +203,26 @@
       pTimer = setTimeout(() => { if (sel === c && player.hidden && !vBrowse.hidden) pOpen(c, pTry); }, 1000);
       refreshLog(); return;
     }
+    if (autoEng && !c._engSw && codecError(msg) && (pNativeNow || canNative())) { // codec/format error: try the other player once
+      const was = pNativeNow ? 'native' : 'hls';
+      c._engSw = was === 'native' ? 'hls' : 'native';
+      info.err = 'Preview: ' + msg + ' - switching player to ' + c._engSw;
+      info.preview = c.name + ' \u00b7 switching to ' + (c._engSw === 'native' ? 'native' : 'hls.js') + ' player';
+      setPMsg('Trying the other player\u2026');
+      pTry = 0; pOrder = routeOrder(c); pClose(); clearTimeout(pTimer);
+      pTimer = setTimeout(() => { if (sel === c && player.hidden && !vBrowse.hidden) pOpen(c, 0); }, ZAP_WAIT);
+      refreshLog(); return;
+    }
     if (nextSource(c)) { // every route failed for this source: count it and try the next duplicate source
       markRow(c);
       info.err = 'Preview: source failed (' + msg + '), trying backup ' + (c.si + 1) + '/' + c.srcs.length;
       info.preview = c.name + ' \u00b7 trying backup source ' + (c.si + 1) + '/' + c.srcs.length;
       setPMsg('Source failed, trying backup ' + (c.si + 1) + '/' + c.srcs.length + '\u2026');
-      pTry = 0; pOrder = routeOrder(c); pClose(); clearTimeout(pTimer);
+      c._engSw = null; pTry = 0; pOrder = routeOrder(c); pClose(); clearTimeout(pTimer);
       pTimer = setTimeout(() => { if (sel === c && player.hidden && !vBrowse.hidden) pOpen(c, 0); }, 1000);
       refreshLog(); return;
     }
+    c._engSw = null;
     markRow(c);
     info.err = 'Preview: ' + msg;
     info.preview = c.name + ' \u00b7 error: ' + msg;
@@ -215,6 +236,10 @@
       markOk(sel.url); sel._tried = null;
       if (sel.si && !sel._manual) { sel.srcs.unshift(sel.srcs.splice(sel.si, 1)[0]); sel.si = 0; } // the backup that worked becomes the first source (not after a manual pick)
       markRow(sel);
+    }
+    if (sel && autoEng) { // remember a player that only works after a switch (and forget it when the chosen player works again)
+      const k = favKey(sel), m = pNativeNow ? 'native' : 'hls', base = useNative() ? 'native' : 'hls';
+      if (m !== base ? engMem.get(k) !== m : engMem.has(k)) { if (m !== base) { engMem.delete(k); engMem.set(k, m); } else engMem.delete(k); saveEng(); }
     }
     if (ROUTES[pRoute].hls && sel) { // remember the hls.js route that worked: for this channel and as the playlist's default
       if (routeMem.get(favKey(sel)) !== pRoute) { routeMem.delete(favKey(sel)); routeMem.set(favKey(sel), pRoute); saveRoutes(); }

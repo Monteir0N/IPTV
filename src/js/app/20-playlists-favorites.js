@@ -51,6 +51,8 @@
   const HLS_ORDER = ['proxy', 'hybrid']; // default order of the hls.js routes
   // Remembered hls.js route per channel (key = favKey), persisted per playlist (kv key rt:<playlistId>).
   let routeMem = new Map();
+  let engMem = new Map(); // channel key -> 'native' | 'hls': the player that worked after an automatic switch (kv eng:<playlist>)
+  const saveEng = () => { if (activeId) kv.set('eng:' + activeId, JSON.stringify(Object.fromEntries([...engMem].slice(-3000)))); };
   const saveRoutes = () => { // keep the newest 3000 entries
     while (routeMem.size > 3000) routeMem.delete(routeMem.keys().next().value);
     if (activeId) kv.set('rt:' + activeId, JSON.stringify(Object.fromEntries(routeMem)));

@@ -72,15 +72,16 @@
     <div id="clock">--:--</div>
     <div id="brand"><b>My Web IPTV Player</b><span id="ver"></span></div>
     <div id="state"><i id="dot" class="load"></i><span id="stateText">Starting&hellip;</span></div>
-    <button id="curList" title="Playlists and settings"><span class="mut">Current list:</span> <b id="curName">&mdash;</b> <span id="curInfo" class="mut"></span></button>
+    <button id="curList" title="Manage playlists"><span class="mut">Current list:</span> <b id="curName">&mdash;</b> <span id="curInfo" class="mut"></span></button>
   </header>
 
   <div id="body">
     <nav id="rail">
-      <button id="rSet" title="Manage playlists"><em>&#9881;</em><span>Manage playlists</span></button>
+      <button id="rSet" title="Manage playlists: add, edit or remove playlists"><em>&#128193;</em><span>Manage playlists</span></button>
       <button id="rAll" title="All channels"><em>&#128250;</em><span>All</span></button>
       <button id="rFav" title="Favorites"><em>&#9829;</em><span>Favorites</span></button>
       <button id="rReload" title="Reload playlist"><em>&#10227;</em><span>Reload</span></button>
+      <button id="rSettings" title="Settings"><em>&#9881;</em><span>Settings</span></button>
       <button id="rPlayer" title="Switch the player used for preview and fullscreen"><em>&#9654;</em><span>Player</span></button>
       <button id="rLog" title="Log"><em>&#128203;</em><span>Log</span></button>
     </nav>
@@ -124,25 +125,32 @@
         </aside>
       </section>
 
-      <!-- Settings: playlist manager -->
+      <!-- Manage playlists: add, edit, remove -->
       <section id="setup" hidden>
-        <h2>Settings</h2>
-        <h3>Playlists</h3>
+        <h2>Manage playlists</h2>
         <div id="plist"></div>
         <button id="addPl">+ Add playlist</button>
         <button id="addFree">Add FREE IPTV List from IPTV.ORG</button>
+      </section>
+
+      <!-- Settings -->
+      <section id="vSettings" hidden>
+        <h2>Settings</h2>
+        <h3>Guide</h3>
         <button id="epgRefresh">Refresh guide now</button>
         <h3>Channels</h3>
         <button id="mergeBtn"></button>
         <p class="mut">Entries with the same tvg-id (or the same group and name) show as one channel. If a source fails, the next one is tried automatically.</p>
         <button id="hideDeadBtn"></button> <button id="clearDead">Clear failure marks</button>
         <p class="mut">A source that fails twice in a row (all routes) is dimmed and marked &#9888;; a success clears the mark.</p>
+        <h3>Player</h3>
+        <button id="autoEngBtn"></button>
+        <p class="mut">The player (native or hls.js) is chosen with the Player button in the left bar and remembered per playlist. With automatic switching on, a channel that fails with a codec or format error is tried once with the other player, and the one that works is remembered for that channel.</p>
         <h3>Backup</h3>
         <button id="bkExport">Export settings</button> <button id="bkFileBtn">Import from file&hellip;</button> <button id="bkApply" hidden>Import the settings in the box</button>
         <input id="bkFile" type="file" accept=".json,application/json" hidden>
         <textarea id="bkText" hidden spellcheck="false" placeholder="Exported settings appear here. To import, choose a file or paste the text here."></textarea>
         <p id="bkMsg" class="mut">Playlists, favorites, starred groups and player choices. The file contains your playlist URLs, which may include passwords: keep it private.</p>
-        <p class="mut">The player (native or hls.js) is chosen with the Player button in the left bar and remembered per playlist.</p>
         <p class="mut">Saved on this device only, never in the uploaded files.</p>
         <p id="verFull" class="mut"></p>
       </section>

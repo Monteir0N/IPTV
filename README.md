@@ -5,7 +5,7 @@ The source lives in `src/` and `build.js` joins it into that single file.
 
     npm install        # only needed for the tests (playwright)
     npm run build      # src/ -> dist/iptv.html
-    npm test           # build + 54 browser tests against a fake mHub host (tests/)
+    npm test           # build + 58 browser tests against a fake mHub host (tests/)
 
 Deploy: upload `dist/iptv.html` (the version shows in the top bar).
 

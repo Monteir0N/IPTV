@@ -58,7 +58,6 @@
   }
   function showManager() {
     renderLists();
-    $('#epgRefresh').hidden = !lists.length;
     screen('setup');
     const first = $('#plist .ch'); (first || $('#addPl')).focus();
   }
@@ -82,7 +81,15 @@
   $('#addPl').onclick = () => showEdit(null);
   // One tap adds the free public IPTV.ORG list (grouped by country). If it is already in the list, it is just opened.
   // ---- Channel options ----
+  function showSettings() {
+    $('#epgRefresh').hidden = !lists.length;
+    $('#autoEngBtn').onclick = () => { autoEng = !autoEng; kv.set('autoeng', autoEng ? '1' : '0'); updateToggles(); refreshLog(); };
+  updateToggles();
+    screen('settings');
+    $('#mergeBtn').focus();
+  }
   function updateToggles() {
+    $('#autoEngBtn').textContent = 'Automatic player switch on codec errors: ' + (autoEng ? 'On' : 'Off');
     $('#mergeBtn').textContent = 'Merge duplicate channels: ' + (mergeDup ? 'On' : 'Off');
     $('#hideDeadBtn').textContent = 'Hide failing channels: ' + (hideDead ? 'On' : 'Off');
   }
@@ -102,11 +109,11 @@
   updateToggles();
 
   // ---- Backup / restore (settings only; the guide cache is downloaded again) ----
-  const BK_KEY = /^(lists|active|favs|sort|merge|hidedead|(?:sg|pmode|route|rt|sp):[A-Za-z0-9_-]{1,64})$/; // keys an import may write
+  const BK_KEY = /^(lists|active|favs|sort|merge|hidedead|autoeng|(?:sg|pmode|route|rt|sp|eng):[A-Za-z0-9_-]{1,64})$/; // keys an import may write
   const bkMsg = t => { $('#bkMsg').textContent = t; };
   async function bkCollect() {
-    const keys = ['lists', 'active', 'favs', 'sort', 'merge', 'hidedead'];
-    for (const l of lists) for (const pre of ['sg', 'pmode', 'route', 'rt', 'sp']) keys.push(pre + ':' + l.id);
+    const keys = ['lists', 'active', 'favs', 'sort', 'merge', 'hidedead', 'autoeng'];
+    for (const l of lists) for (const pre of ['sg', 'pmode', 'route', 'rt', 'sp', 'eng']) keys.push(pre + ':' + l.id);
     const data = {};
     for (const k of keys) { const v = await kv.get(k); if (typeof v === 'string' && v) data[k] = v; }
     return { app: 'my-web-iptv-player', format: 1, version: VERSION.split(' ')[0], exported: new Date().toISOString(), data };
