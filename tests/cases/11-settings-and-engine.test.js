@@ -32,3 +32,14 @@ module.exports = [
     eq(await h.page.evaluate(() => (window.__hls || []).length), 0);
   }]
 ];
+module.exports.push(['Manage playlists, the list bar and Settings toggle their panel; Settings is in the bottom group', async ({ open, ok }) => {
+  const h = await open({ playlist: CH });
+  const hidden = id => h.page.$eval(id, e => e.hidden);
+  await h.page.click('#rSet'); ok(!(await hidden('#setup'))); await h.page.click('#rSet'); ok(await hidden('#setup'), 'rail button hides it');
+  await h.page.click('#curList'); ok(!(await hidden('#setup'))); await h.page.click('#curList'); ok(await hidden('#setup'), 'list bar hides it');
+  await h.page.click('#rSettings'); ok(!(await hidden('#vSettings'))); await h.page.click('#rSettings'); ok(await hidden('#vSettings'));
+  const y = id => h.page.$eval(id, e => e.getBoundingClientRect().top);
+  const [s, p, l, r] = [await y('#rSettings'), await y('#rPlayer'), await y('#rLog'), await y('#rReload')];
+  ok(r < s && s < p && p < l, 'Settings, Player, Log are the bottom group');
+  ok(s - r > 100, 'a gap separates Settings from the upper buttons');
+}]);

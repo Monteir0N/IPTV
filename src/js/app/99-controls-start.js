@@ -3,8 +3,10 @@
   $('#rAll').onclick = () => { applyQuery(''); screen('browse'); setGroup(''); };
   $('#rFav').onclick = () => { screen('browse'); setGroup(FAV); };
   $('#rReload').onclick = load;
-  $('#rSet').onclick = showManager;
-  $('#rSettings').onclick = showSettings;
+  // Manage playlists (rail button and the list bar on top) toggles the panel: a second press goes back to the channels.
+  const toggleManager = () => { if (viewName === 'setup' && lists.length) screen('browse'); else showManager(); };
+  $('#rSet').onclick = toggleManager;
+  $('#rSettings').onclick = () => { if (viewName === 'settings') screen('browse'); else showSettings(); }; // toggles like the others
   $('#rLog').onclick = () => screen('log');
   $('#rPlayer').onclick = () => { // toggle native <-> hls.js, remember it for this playlist, restart the preview
     playerMode = useNative() ? 'hls' : 'native';
@@ -13,7 +15,7 @@
     if (sel && viewName === 'browse') startPreview(sel, 1000); else { pClose(); }
     refreshLog();
   };
-  $('#curList').onclick = showManager;
+  $('#curList').onclick = toggleManager;
   // Search is applied on demand (Enter or the filter button), not on every keystroke: the button shows a magnifier
   // while the text differs from the applied filter and turns into a clear (x) button once it is applied.
   const ICON_SEARCH = '<svg viewBox="0 0 24 24"><circle cx="10.5" cy="10.5" r="6.5"/><path d="M15.5 15.5 21 21"/></svg>';
