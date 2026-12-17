@@ -9,17 +9,20 @@
   =====================================================================================
   HANDOFF NOTES  (read this first)
   =====================================================================================
-  WHAT: a private IPTV player. ONE static HTML file, no build step, no server code.
-        Host it on any static web host and open it inside the mHub browser (mhub.mx,
-        "vypn"), where the `window.mhub` API is available. It also works in a normal
-        browser with reduced features (no CORS bypass, no native player).
+  WHAT: a private IPTV player. The SOURCE is split in src/ (html, css, js parts); `node build.js`
+        joins it into ONE static file (dist/iptv.html, also copied to iptv.html in the repo
+        root). No server code. Host the built file on any static web host and open it inside
+        the mHub browser (mhub.mx, "vypn"), where the `window.mhub` API is available. It also
+        works in a normal browser with reduced features (no CORS bypass, no native player).
+        Never edit the built files by hand: `node tests/check.js` fails if they differ from src/.
+        Full notes: HANDOFF.md and README.md in the project root.
 
   WHAT IT DOES: loads one of several saved M3U/M3U8 playlists at run time (so changed
         stream links are picked up on Reload), groups/sorts/searches the channels,
         optionally loads an XMLTV guide (EPG) per playlist, shows "now / next", and plays
         streams in a small preview and in fullscreen.
 
-  FILE LAYOUT (top to bottom)
+  LAYOUT OF THE BUILT FILE (top to bottom)
     1. Startup diagnostics   tiny ES5 script; shows a red box if the main script fails.
     2. mhub.js + stub        host API; the stub keeps the page alive outside mHub.
     3. hls.js (CDN)          fallback player when the native player is not available.
@@ -191,6 +194,7 @@
     <b id="title"></b><span id="msg"></span>
   </div>
   <!-- Navigation bar: appears on mouse move / tap / key press and hides itself after a few seconds -->
+  <div id="fDial" hidden><b></b><small></small></div>
   <div id="fbar" hidden>
     <div id="fList" hidden></div>
     <div class="frow">

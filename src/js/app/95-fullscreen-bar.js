@@ -123,7 +123,7 @@
     setMsg(explain(e));
   }
   function closePlayer(noResume) {
-    clearTimeout(fTimer);
+    clearTimeout(fTimer); dialEnd(false);
     const kept = !!adopted; // the shared stream stays connected and goes back to the preview
     if (adopted) releaseAdopted(); else stopFull();
     leaveBrowserFullscreen();
@@ -274,6 +274,43 @@
   $('#fPause').onclick = togglePause;
   $('#fSound').onclick = toggleSound;
   $('#fExit').onclick = () => closePlayer();
+  // Channel by number: type digits (number row or keypad) while watching; the channel of that number in the current list
+  // is shown under the digits and opens after 1.5 s of no typing, or at once with Enter. Esc cancels, Backspace deletes a digit.
+  let dial = '', dialTimer = null;
+  const dialActive = () => dial !== '';
+  function findByNumber(n) { return view.findIndex(c => String(c.dn || c.num) === String(n)); }
+  function dialShow() {
+    const box = $('#fDial'), i = findByNumber(Number(dial));
+    box.hidden = false; box.classList.toggle('none', i < 0);
+    box.querySelector('b').textContent = dial;
+    box.querySelector('small').textContent = i < 0 ? 'No channel ' + Number(dial) : view[i].name;
+  }
+  function dialEnd(go) {
+    clearTimeout(dialTimer); dialTimer = null;
+    const n = Number(dial); dial = '';
+    $('#fDial').hidden = true;
+    if (!go) return;
+    const i = findByNumber(n);
+    if (i >= 0 && i !== cur) gotoIndex(i);
+  }
+  function dialKey(e) { // returns true when the key was used
+    if (e.ctrlKey || e.altKey || e.metaKey) return false;
+    if (/^[0-9]$/.test(e.key) && e.target.tagName !== 'INPUT') {
+      if (dial.length >= 5) dial = '';
+      dial += e.key; dialShow(); showBar();
+      clearTimeout(dialTimer); dialTimer = setTimeout(() => dialEnd(true), 1500);
+      return true;
+    }
+    if (!dialActive()) return false;
+    if (e.key === 'Enter') { dialEnd(true); return true; }
+    if (e.key === 'Escape') { dialEnd(false); return true; }
+    if (e.key === 'Backspace') {
+      dial = dial.slice(0, -1);
+      if (!dial) dialEnd(false); else { dialShow(); clearTimeout(dialTimer); dialTimer = setTimeout(() => dialEnd(true), 1500); }
+      return true;
+    }
+    return false;
+  }
   $('#fFav').onclick = () => { const c = view[cur]; if (!c) return; toggleFav(c); $('#fFav').classList.toggle('on', isFav(c)); updateGroupCounts(); showBar(); };
   player.addEventListener('mousemove', showBar);
   player.addEventListener('pointerdown', showBar);

@@ -67,6 +67,7 @@
 
   // D-pad: arrow keys move focus spatially; Back closes the player or goes up one screen.
   addEventListener('keydown', e => {
+    if (!player.hidden && dialKey(e)) { e.preventDefault(); return; } // typing a channel number in fullscreen
     const isBack = ['Escape', 'GoBack', 'BrowserBack', 'XF86Back'].includes(e.key) ||
       [10009, 461].includes(e.keyCode) ||
       (e.key === 'Backspace' && !/INPUT/.test(e.target.tagName));
