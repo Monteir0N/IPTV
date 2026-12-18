@@ -191,7 +191,7 @@
   }
   function previewError(e) {
     const c = sel; if (!c) return;
-    if (adopted) { setMsg('Playback failed: ' + explain(e)); info.err = 'Fullscreen (shared): ' + explain(e); markFail(c.url); markRow(c); refreshLog(); return; }
+    if (adopted) { if (fullNext(c, explain(e))) return; setMsg('Playback failed: ' + explain(e)); info.err = 'Fullscreen (shared): ' + explain(e); markRow(c); refreshLog(); return; }
     const msg = explain(e);
     info.tries.push(pRoute + (pNativeNow ? '' : ' [' + (pEng.route() || '?') + ']') + ': ' + msg.slice(0, 90));
     if (pTry < pOrder.length - 1) { // next route in pOrder (see pOpen); the 1 s wait lets the provider release the old connection

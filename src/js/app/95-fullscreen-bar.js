@@ -8,7 +8,7 @@
   }
   const fEng = createEngine(video,
     e => fail(e),
-    () => { setMsg(''); if (active) { info.full = active.c.name + ' \u00b7 playing'; refreshLog(); } });
+    () => { setMsg(''); if (active) { fullPlaying(active.c); info.full = active.c.name + ' \u00b7 playing'; refreshLog(); } });
   function stopFull() {
     fEng.close();
     if (sid) { try { mhub.video.close(sid); } catch (e) {} sid = null; }
@@ -98,7 +98,7 @@
     lastFocus = document.activeElement;
     const same = sel === c && pPlaying && (pNativeNow ? !!pSid : ROUTES[pRoute].hls);
     if (sel !== c) select(c, true);
-    cur = view.indexOf(c);
+    cur = view.indexOf(c); c._exh = false;
     showBar(); toggleList(false);
     if (same) { adoptPreview(c); return; }
     clearTimeout(pTimer); const wasOn = pOn; pOn = false; pClose(); setPMsg(''); info.preview = 'stopped (fullscreen open)'; // providers often allow one connection
@@ -111,9 +111,25 @@
     if (wasOn) { clearTimeout(fTimer); setMsg('Loading\u2026'); fTimer = setTimeout(() => { if (!player.hidden && cur === view.indexOf(c)) start(c); }, ZAP_WAIT); }
     else start(c);
   }
+  // A source that fails in fullscreen moves on to the next untried source by itself, like the preview does (the
+  // Left/Right arrows stay for choosing a better one by hand). Returns true when it moved on. Marks the failing
+  // source (nextSource does it for channels with several sources). false = nothing left to try.
+  function fullNext(c, msg) {
+    if (!c || player.hidden || c._exh) return false; // _exh: every source already failed; wait for the viewer (arrows, channel change) instead of looping
+    if (!(c.srcs && c.srcs.length > 1)) { markFail(c.url); return false; }
+    if (!nextSource(c)) { c._exh = true; markRow(c); return false; }
+    markRow(c); updateTitle(c);
+    info.err = 'Fullscreen: source failed (' + msg + '), trying backup ' + (c.si + 1) + '/' + c.srcs.length;
+    info.full = c.name + ' \u00b7 trying backup source ' + (c.si + 1) + '/' + c.srcs.length;
+    setMsg('Source failed, trying backup ' + (c.si + 1) + '/' + c.srcs.length + '\u2026');
+    refreshLog(); reopenFull(c);
+    return true;
+  }
+  function fullPlaying(c) { if (c) { markOk(c.url); c._tried = null; c._exh = false; markRow(c); } } // this source works: forget earlier failures
   function fail(e) {
     const a = active; if (!a) return;
-    info.err = 'Fullscreen: ' + explain(e); info.full = a.c.name + ' \u00b7 error: ' + explain(e); markFail(a.c.url); markRow(a.c); refreshLog();
+    if (fullNext(a.c, explain(e))) return;
+    info.err = 'Fullscreen: ' + explain(e); info.full = a.c.name + ' \u00b7 error: ' + explain(e); markRow(a.c); refreshLog();
     // hls.js fullscreen failed: try the native player once (and remember that hls.js is no good for this channel).
     // Last resort: hand the stream to the host's own player if it has one.
     if (hosted && mhub.capabilities.includes('player') &&
@@ -151,7 +167,7 @@
     if (!view.length) return;
     cur = (i + view.length) % view.length;
     const c = view[cur];
-    select(c, true); updateTitle(c); showBar(); reopenFull(c);
+    c._exh = false; select(c, true); updateTitle(c); showBar(); reopenFull(c);
   }
   const zap = d => gotoIndex(cur + d); // Up / Down arrows, channel buttons
   function fSource(d) { // Left / Right arrows, source buttons
@@ -329,10 +345,14 @@
     if (pSid && d.sid === pSid) { onNativePreview(d); return; }
     if (d.sid !== sid) return;
     if (d.ev === 'frame') { document.documentElement.classList.add('native'); setMsg(''); if (active) { info.full = active.c.name + ' \u00b7 playing (native)'; refreshLog(); } }
-    else if (d.ev === 'playing') { setMsg(''); nPaused = false; vsend(sid, 'muted', { m: !soundOn }); updateCtl(); }
+    else if (d.ev === 'playing') { setMsg(''); if (active) fullPlaying(active.c); nPaused = false; vsend(sid, 'muted', { m: !soundOn }); updateCtl(); }
     else if (d.ev === 'pause') { nPaused = true; updateCtl(); }
     else if (d.ev === 'fullscreen' && !d.on && adopted === 'native') closePlayer(); // the host left fullscreen (title bar, shortcut)
     else if (d.ev === 'waiting') setMsg('Loading\u2026');
-    else if (d.ev === 'error') { setMsg('Playback failed: ' + (d.message || 'unknown error')); info.err = 'Native player: ' + (d.message || 'unknown error'); if (active) { markFail(active.c.url); markRow(active.c); } refreshLog(); }
+    else if (d.ev === 'error') {
+      const m = d.message || 'unknown error';
+      if (active && fullNext(active.c, m)) return;
+      setMsg('Playback failed: ' + m); info.err = 'Native player: ' + m; if (active) markRow(active.c); refreshLog();
+    }
   });
 

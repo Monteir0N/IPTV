@@ -56,7 +56,7 @@
   function cycleSource(c, d) {
     const n = c.srcs ? c.srcs.length : 0; if (n < 2) return false;
     applySource(c, (c.si + d + n) % n);
-    c._manual = true; c._tried = null;
+    c._manual = true; c._tried = null; c._exh = false;
     srcPref.set(c._mk, c.url); saveSrcPref();
     markRow(c); return true;
   }

@@ -29,7 +29,7 @@ the native player or hls.js. Delivered as ONE static file, `iptv.html`, built fr
     docs/                     README screenshots             .github/workflows/test.yml   CI
 
     npm install && npx playwright install chromium
-    npm run build   |   npm run check   |   npm test (build + check + browser tests: 62 pass)
+    npm run build   |   npm run check   |   npm test (build + check + browser tests: 66 pass)
     NODE_PATH=$(npm root -g) node tests/screenshots.js     # refresh docs/*.png
 
 Build markers in `src/index.html`: `<!--@script a.js dir/*.js-->` and `<!--@style x.css-->` (globs sorted alphabetically).
@@ -91,7 +91,7 @@ Planned EPG tooling (separate project): list of channels without a guide match, 
 - Keep the Log free of full URLs. Add the new keys to this document.
 
 ## 9. Tests
-`npm test`: `tests/check.js` (dist/root equal a fresh build, scripts parse, no `??`/`?.`, ids in JS exist in HTML) then `tests/run.js` (62 cases, Chromium via Playwright against `tests/lib/host.js`, a fake mHub host that records `video.open/send/close`, `openStream`, `fetch`, `setImmersive`; optional fake `Hls`). Cases: basics, search, favorites, duplicates/failing, backup, players/routes, shared fullscreen, EPG matching, navigation (source switching + bar), controls/sound, settings/auto switch, channel number. Failing cases show what differed; a case fails on page errors unless `h.allowErrors`.
+`npm test`: `tests/check.js` (dist/root equal a fresh build, scripts parse, no `??`/`?.`, ids in JS exist in HTML) then `tests/run.js` (66 cases, Chromium via Playwright against `tests/lib/host.js`, a fake mHub host that records `video.open/send/close`, `openStream`, `fetch`, `setImmersive`; optional fake `Hls`). Cases: basics, search, favorites, duplicates/failing, backup, players/routes, shared fullscreen, EPG matching, navigation (source switching + bar), controls/sound, settings/auto switch, channel number. Failing cases show what differed; a case fails on page errors unless `h.allowErrors`.
 The fake host only proves the app reacts correctly to host behaviour the fake simulates: when a new host call is used, confirm it on a real device and then teach the fake about it. CI: `.github/workflows/test.yml`.
 
 ## 10. Open items / ideas
@@ -101,3 +101,6 @@ The fake host only proves the app reacts correctly to host behaviour the fake si
 - Refactor into real modules (shared state object or ES modules + bundler) was deliberately not done; see README "Code structure".
 - No licence chosen (owner's decision).
 - Release checklist: bump `VERSION`, `npm test`, commit built files, push to `main`, open the page and check the version in the top bar.
+
+## Update 2.22.1
+- Fullscreen failover: when a source fails in fullscreen (hls.js error, native `error` event, or the shared preview stream failing) `fullNext()` in 95-fullscreen-bar.js moves on to the next untried source by itself (`nextSource`, then `reopenFull`), like the preview already did. The Left/Right arrows still choose a source by hand (quality comparison). When all sources failed, `c._exh` stops further automatic tries until the viewer acts (arrows, channel change, reopening fullscreen) or a source plays (`fullPlaying`). Single-source channels are marked failing once. 66 tests (`13-fullscreen-failover`).
