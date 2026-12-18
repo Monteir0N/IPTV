@@ -11,7 +11,7 @@
     if (head) {
       const a = {};
       for (const m of head.matchAll(/([\w-]+)="([^"]*)"/g)) a[m[1].toLowerCase()] = m[2];
-      playlistEpg = (a['url-tvg'] || a['x-tvg-url'] || '').split(',')[0].trim();
+      playlistEpg = epgUrlList(a['url-tvg'] || a['x-tvg-url'] || '').join(','); // every guide address of the header, not just the first
     }
     // No channel list: the URL itself is one HLS stream.
     if (!lines.some(l => l.startsWith('#EXTINF')))

@@ -61,48 +61,29 @@
   }
 
   // force=true skips the "saved guide is fresh enough" shortcut.
-  async function loadEpg(force) {
-    const my = ++epgToken;
-    if (epgWorker) { epgWorker.terminate(); epgWorker = null; }
-    const url = cfg.epg || playlistEpg;
-    if (!url) { epg = new Map(); epgMatched = 0; st.epg = 'none'; info.epg = 'EPG: none configured'; epgDone(); return; }
-
-    const pid = activeId, ck = 'epg:' + pid; // each playlist keeps its own saved guide
-    const want = {
-      ids: [...new Set(channels.map(c => c.tvgId.toLowerCase()).filter(Boolean))],
-      names: [...new Set(channels.flatMap(c => [norm(c.name), c.tvgName ? norm(c.tvgName) : '']).filter(Boolean))]
-    };
-    const sig = want.ids.length + ':' + want.names.length + ':' + hash(want.ids.join('|') + '#' + want.names.join('|'));
-
-    st.epg = 'loading'; info.epg = 'EPG: loading\u2026'; renderTop();
-
-    // 1) Show the saved guide immediately if there is one.
-    let hadCache = false;
-    let cached = await idbGet(ck);
-    if (!cached && pid === 'p1') cached = await idbGet('epg'); // guide saved by version 1.8 and older
-    if (my !== epgToken) return;
-    if (cached && cached.url === url && cached.data) {
-      hadCache = true;
-      const age = Date.now() - cached.at;
-      const matched = applyEpg(cached.data);
-      const fresh = !force && cached.sig === sig && age < 6 * 3600e3;
-      st.epg = fresh ? 'ok' : 'loading';
-      info.epg = 'EPG: ' + matched + ' of ' + channels.length + ' channels matched (saved ' + ago(age) + ' ago)' + (fresh ? '' : ' \u00b7 refreshing\u2026');
-      epgDone();
-      if (fresh) return;
-    } else {
-      info.epg = 'EPG: downloading\u2026'; renderTop();
+  // Every guide address of a playlist: the playlist's own header may list several (url-tvg="a.xml,b.xml.gz"), and the
+  // EPG field of Manage playlists accepts several too (separated by commas, spaces or new lines).
+  function epgUrlList(text) { return [...new Set(String(text || '').split(/[\s,]+/).map(x => x.trim()).filter(Boolean))]; }
+  // Joins the parsed guides of several addresses. The first address wins when two guides have the same channel id,
+  // the same cleaned name or the same programmes' channel.
+  function mergeEpg(list) {
+    const ids = [], seenId = new Set(), names = [], seenName = new Set(), prog = new Map();
+    for (const r of list) {
+      for (const id of r.ids) { const k = id.toLowerCase(); if (!seenId.has(k)) { seenId.add(k); ids.push(id); } }
+      for (const p of r.names) { const k = norm(p[0]); if (k && !seenName.has(k)) { seenName.add(k); names.push(p); } }
+      for (const p of r.prog) if (!prog.has(p[0])) prog.set(p[0], p[1]);
     }
-
-    // 2) Download + parse. Three routes, best first; the Log says which one worked.
-    try {
+    return { ids, names, prog: [...prog] };
+  }
+  // Downloads and parses ONE guide address. Returns { r, mode, tDl, tParse, size, why }, null when a newer load took
+  // over (token `my`), and throws when every route failed.
+  async function epgFetchOne(url, lo, hi, want, my) {
       const absUrl = new URL(url, location.href).href;
-      const now = Date.now(), lo = now - 2 * 3600e3, hi = now + 48 * 3600e3;
       let r, mode, tDl, tParse, size, why = [];
 
       // Route 1: the worker downloads straight from the EPG server (needs CORS there).
       let w = await runWorker({ url: absUrl, lo, hi, want });
-      if (my !== epgToken) return;
+      if (my !== epgToken) return null;
       if (w.data) {
         r = w.data; mode = 'direct fetch in worker'; tDl = w.tFetch; tParse = w.tParse; size = w.size;
       } else {
@@ -120,7 +101,7 @@
                 const purl = s.base ? s.base + '?u=' + encodeURIComponent(absUrl) : s.url;
                 const w2 = await runWorker({ url: purl, lo, hi, want });
                 try { mhub.closeStream(s.url); } catch (e) {}
-                if (my !== epgToken) return;
+                if (my !== epgToken) return null;
                 if (w2.data) {
                   r = w2.data; mode = 'host proxy, fetch in worker'; tDl = w2.tFetch; tParse = w2.tParse; size = w2.size;
                 } else why.push('proxy: ' + (w2.netFail || 'failed'));
@@ -137,26 +118,80 @@
           if (!res.ok) throw new Error('EPG HTTP ' + res.status);
           const buf = await res.arrayBuffer();
           tDl = performance.now() - t0; size = buf.byteLength;
-          if (my !== epgToken) return;
+          if (my !== epgToken) return null;
           info.epg = 'EPG: processing\u2026'; renderTop();
           const t1 = performance.now();
           const w3 = await runWorker({ buf, lo, hi, want });
-          if (my !== epgToken) return;
+          if (my !== epgToken) return null;
           if (w3.data) { r = w3.data; mode = 'bridge download, worker parse'; }
           else { r = await parseXmltv(buf, lo, hi, want, true); mode = 'bridge download, main thread parse'; }
           tParse = performance.now() - t1;
         }
       }
-      if (my !== epgToken) return;
+      return { r, mode, tDl, tParse, size, why };
+  }
+  async function loadEpg(force) {
+    const my = ++epgToken;
+    if (epgWorker) { epgWorker.terminate(); epgWorker = null; }
+    const urls = epgUrlList(cfg.epg || playlistEpg), url = urls.join('\n'); // every address given (several guides are merged)
+    if (!urls.length) { epg = new Map(); epgMatched = 0; st.epg = 'none'; info.epg = 'EPG: none configured'; epgDone(); return; }
 
+    const pid = activeId, ck = 'epg:' + pid; // each playlist keeps its own saved guide
+    const want = {
+      ids: [...new Set(channels.map(c => c.tvgId.toLowerCase()).filter(Boolean))],
+      names: [...new Set(channels.flatMap(c => [norm(c.name), c.tvgName ? norm(c.tvgName) : '']).filter(Boolean))]
+    };
+    const sig = want.ids.length + ':' + want.names.length + ':' + hash(want.ids.join('|') + '#' + want.names.join('|'));
+
+    st.epg = 'loading'; info.epg = 'EPG: loading\u2026'; renderTop();
+
+    // 1) Show the saved guide immediately if there is one.
+    let hadCache = false;
+    let cached = await idbGet(ck);
+    if (!cached && pid === 'p1') cached = await idbGet('epg'); // guide saved by version 1.8 and older
+    if (my !== epgToken) return;
+    if (cached && (cached.url === url || (urls.length === 1 && cached.url === urls[0])) && cached.data) {
+      hadCache = true;
+      const age = Date.now() - cached.at;
+      const matched = applyEpg(cached.data);
+      const fresh = !force && !cached.partial && cached.sig === sig && age < 6 * 3600e3;
+      st.epg = fresh ? 'ok' : 'loading';
+      info.epg = 'EPG: ' + matched + ' of ' + channels.length + ' channels matched (saved ' + ago(age) + ' ago)' + (fresh ? '' : ' \u00b7 refreshing\u2026');
+      epgDone();
+      if (fresh) return;
+    } else {
+      info.epg = 'EPG: downloading\u2026'; renderTop();
+    }
+
+    // 2) Download + parse each address (one after the other), then merge. Per address three routes, best first.
+    try {
+      const now = Date.now(), lo = now - 2 * 3600e3, hi = now + 48 * 3600e3;
+      const parts = [], failed = [];
+      for (let k = 0; k < urls.length; k++) {
+        if (urls.length > 1) { info.epg = 'EPG: downloading ' + (k + 1) + '/' + urls.length + '\u2026'; renderTop(); }
+        let one;
+        try { one = await epgFetchOne(urls[k], lo, hi, want, my); }
+        catch (e) { failed.push(hostOf(urls[k]) + ': ' + explain(e)); continue; }
+        if (!one) return; // a newer load took over
+        parts.push(one);
+      }
+      if (my !== epgToken) return;
+      if (!parts.length) throw new Error(failed.length === 1 ? failed[0].replace(/^[^:]*: /, '') : 'all ' + urls.length + ' guides failed (' + failed.join('; ') + ')');
+      const r = parts.length === 1 ? parts[0].r : mergeEpg(parts.map(p => p.r));
+      const sum = k => parts.reduce((t, p) => t + (p[k] || 0), 0);
+      const modes = [...new Set(parts.map(p => p.mode))].join(' + ');
+      const why = parts.reduce((l, p) => l.concat(p.why), []);
       const matched = applyEpg(r);
       st.epg = 'ok';
       info.epg = 'EPG: ' + matched + ' of ' + channels.length + ' channels matched' +
         (matched ? '' : ' (check tvg-id or channel names)') +
-        ' \u00b7 ' + (size / 1048576).toFixed(1) + ' MB' +
-        ' \u00b7 download ' + secs(tDl) + ', parse ' + secs(tParse) + ' (' + mode + ')' +
-        (why.length ? ' [' + why.join('; ') + ']' : '');
-      idbSet(ck, { url, sig, at: Date.now(), data: r }); // saved for next time
+        (urls.length > 1 ? ' \u00b7 ' + parts.length + ' of ' + urls.length + ' guides' : '') +
+        ' \u00b7 ' + (sum('size') / 1048576).toFixed(1) + ' MB' +
+        ' \u00b7 download ' + secs(sum('tDl')) + ', parse ' + secs(sum('tParse')) + ' (' + modes + ')' +
+        (why.length ? ' [' + why.join('; ') + ']' : '') +
+        (failed.length ? ' \u00b7 FAILED: ' + failed.join('; ') : '');
+      if (failed.length) info.err = 'EPG: ' + failed.length + ' of ' + urls.length + ' guides failed: ' + failed.join('; ');
+      idbSet(ck, { url, sig, at: Date.now(), data: r, partial: failed.length > 0 }); // saved for next time (a partial one is retried at the next load)
     } catch (e) {
       if (my !== epgToken) return;
       if (!hadCache) { epg = new Map(); epgMatched = 0; }

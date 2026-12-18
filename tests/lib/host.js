@@ -66,15 +66,20 @@ window.Hls = Hls;
 // Opens the app. Options:
 //   playlist  array for m3u() or ready-made M3U text     epg   XMLTV text served for the playlist's EPG url
 //   store     initial storage (merged over the defaults) caps  host capabilities (default: video + proxy)
+//   epgs      array of XMLTV texts, served at http://epg.example/g1.xml, g2.xml ... (null = that address 404s); listed in the
+//             playlist's EPG field, or in the playlist header's url-tvg when headerEpg is true
 //   hls       true = install the fake Hls                 width/height  viewport
 async function open(browser, o = {}) {
-  const text = typeof o.playlist === 'string' ? o.playlist : m3u(o.playlist || []);
+  let text = typeof o.playlist === 'string' ? o.playlist : m3u(o.playlist || []);
+  const epgUrls = (o.epgs || []).map((x, i) => 'http://epg.example/g' + (i + 1) + '.xml');
+  if (o.epgs && o.headerEpg) text = text.replace('#EXTM3U', '#EXTM3U url-tvg="' + epgUrls.join(',') + '"');
   const store = Object.assign({
-    lists: JSON.stringify([{ id: 'p1', name: 'Test', url: 'http://pl.example/a.m3u', epg: o.epg ? 'http://epg.example/g.xml' : '', referer: '', ua: '' }]),
+    lists: JSON.stringify([{ id: 'p1', name: 'Test', url: 'http://pl.example/a.m3u', epg: o.epg ? 'http://epg.example/g.xml' : (o.epgs && !o.headerEpg ? epgUrls.join(',') : ''), referer: '', ua: '' }]),
     active: 'p1'
   }, o.store || {});
   const fetchMap = { 'http://pl.example/a.m3u': { text } };
   if (o.epg) fetchMap['http://epg.example/g.xml'] = { text: o.epg };
+  (o.epgs || []).forEach((x, i) => { if (x) fetchMap[epgUrls[i]] = { text: x }; });
   const caps = o.caps || ['video', 'streamProxy', 'clientFetch'];
   const ctx = await browser.newContext({ viewport: { width: o.width || 1300, height: o.height || 800 } });
   const page = await ctx.newPage();

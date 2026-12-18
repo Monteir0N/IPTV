@@ -29,7 +29,7 @@ the native player or hls.js. Delivered as ONE static file, `iptv.html`, built fr
     docs/                     README screenshots             .github/workflows/test.yml   CI
 
     npm install && npx playwright install chromium
-    npm run build   |   npm run check   |   npm test (build + check + browser tests: 66 pass)
+    npm run build   |   npm run check   |   npm test (build + check + browser tests: 70 pass)
     NODE_PATH=$(npm root -g) node tests/screenshots.js     # refresh docs/*.png
 
 Build markers in `src/index.html`: `<!--@script a.js dir/*.js-->` and `<!--@style x.css-->` (globs sorted alphabetically).
@@ -79,7 +79,7 @@ All keys except the guide cache are in the backup whitelist (`BK_KEY` in 70-play
 
 ## 8. EPG: how it works now, and how to merge the future EPG-tooling project
 Current pipeline (60-epg.js, epg-parser.js):
-1. `loadEpg(force)` picks the guide URL (`cfg.epg`, else the playlist's own `url-tvg`), tries three download routes (Web Worker direct, host stream proxy, mHub bridge), gunzips with `DecompressionStream`, and parses in a **Web Worker** (`parseXmltv` + `epgWorkerMain`, serialised with `toString()`, so they must not reference outside names). Only programmes of channels that match the playlist are kept (`want = {ids, names}`).
+1. `loadEpg(force)` picks the guide addresses (`cfg.epg`, else the playlist header's `url-tvg`/`x-tvg-url`; **several addresses allowed**, separated by commas/spaces/new lines, `epgUrlList()`), downloads them one after the other with `epgFetchOne()` and merges them with `mergeEpg()` (first address wins for the same channel id / cleaned name; a failed address does not stop the others, it is listed in the Log and the saved guide is marked `partial` so it is retried). Each address tries three download routes (Web Worker direct, host stream proxy, mHub bridge), gunzips with `DecompressionStream`, and parses in a **Web Worker** (`parseXmltv` + `epgWorkerMain`, serialised with `toString()`, so they must not reference outside names). Only programmes of channels that match the playlist are kept (`want = {ids, names}`).
 2. `parseXmltv` returns `{ids, names, prog}`; `applyEpg(r)` builds `epg` (Map xmltv id -> `[{start,end,title,desc}]` sorted), `epgNames` (normalised name -> id), `epgIds` (lowercase id -> id) and sets `c.epgId` on each channel.
 3. **Matching order** in `applyEpg`: `tvg-id` (case-insensitive) -> cleaned channel name -> cleaned `tvg-name`. `norm()` (strip `(..)`/`[..]` tags but keep `(2)`, leading country tag like `PT:`, quality words hd/fhd/uhd/sd/4k/hevc/720p, non-alphanumerics, lower case) exists in TWO identical copies (inside `parseXmltv` and in the main closure); a test enforces they stay identical. Change both.
 4. UI consumers: `nowOf(c)`, group counts (`updateGroupCounts`), EPG panel (`renderEpgPanel`), search of programmes, fullscreen bar (`renderBarEpg`).
@@ -91,7 +91,7 @@ Planned EPG tooling (separate project): list of channels without a guide match, 
 - Keep the Log free of full URLs. Add the new keys to this document.
 
 ## 9. Tests
-`npm test`: `tests/check.js` (dist/root equal a fresh build, scripts parse, no `??`/`?.`, ids in JS exist in HTML) then `tests/run.js` (66 cases, Chromium via Playwright against `tests/lib/host.js`, a fake mHub host that records `video.open/send/close`, `openStream`, `fetch`, `setImmersive`; optional fake `Hls`). Cases: basics, search, favorites, duplicates/failing, backup, players/routes, shared fullscreen, EPG matching, navigation (source switching + bar), controls/sound, settings/auto switch, channel number. Failing cases show what differed; a case fails on page errors unless `h.allowErrors`.
+`npm test`: `tests/check.js` (dist/root equal a fresh build, scripts parse, no `??`/`?.`, ids in JS exist in HTML) then `tests/run.js` (70 cases, Chromium via Playwright against `tests/lib/host.js`, a fake mHub host that records `video.open/send/close`, `openStream`, `fetch`, `setImmersive`; optional fake `Hls`). Cases: basics, search, favorites, duplicates/failing, backup, players/routes, shared fullscreen, EPG matching, navigation (source switching + bar), controls/sound, settings/auto switch, channel number. Failing cases show what differed; a case fails on page errors unless `h.allowErrors`.
 The fake host only proves the app reacts correctly to host behaviour the fake simulates: when a new host call is used, confirm it on a real device and then teach the fake about it. CI: `.github/workflows/test.yml`.
 
 ## 10. Open items / ideas
@@ -104,3 +104,6 @@ The fake host only proves the app reacts correctly to host behaviour the fake si
 
 ## Update 2.22.1
 - Fullscreen failover: when a source fails in fullscreen (hls.js error, native `error` event, or the shared preview stream failing) `fullNext()` in 95-fullscreen-bar.js moves on to the next untried source by itself (`nextSource`, then `reopenFull`), like the preview already did. The Left/Right arrows still choose a source by hand (quality comparison). When all sources failed, `c._exh` stops further automatic tries until the viewer acts (arrows, channel change, reopening fullscreen) or a source plays (`fullPlaying`). Single-source channels are marked failing once. 66 tests (`13-fullscreen-failover`).
+
+## Update 2.23.0
+- Several guide addresses per playlist are all loaded and merged (see section 8): before, only the first address of the header's `url-tvg` was used. The saved guide in IndexedDB stores `url` = the addresses joined by a new line. 4 tests (`14-several-guides`). The fake host takes `epgs: [xml, ...]` (null = that address 404s) and `headerEpg: true`.

@@ -21,7 +21,8 @@
     L.push('Playlist: ' + (cfg.name || '-') + (cfg.url ? ' (' + hostOf(cfg.url) + ')' : ''));
     L.push('Playlist status: ' + (info.playlist || '-'));
     const eu = cfg.epg || playlistEpg;
-    L.push('EPG source: ' + (eu ? hostOf(eu) + (cfg.epg ? '' : ' (from playlist)') : 'none'));
+    const eus = epgUrlList(eu);
+    L.push('EPG source' + (eus.length > 1 ? 's (' + eus.length + ')' : '') + ': ' + (eus.length ? eus.map(hostOf).join(', ') + (cfg.epg ? '' : ' (from playlist)') : 'none'));
     L.push('Stream user-agent: ' + (cfg.ua ? cfg.ua : '(not set)') + ' \u00b7 referer: ' + (cfg.referer ? 'set' : '(not set)'));
     L.push('Automatic player switch: ' + (autoEng ? 'on' : 'off') + (autoEng ? ' \u00b7 remembered for ' + engMem.size + ' channels' + (sel && engMem.get(favKey(sel)) ? ' (this channel: ' + engMem.get(favKey(sel)) + ')' : '') : ''));
     L.push('Sound: ' + (soundOn ? 'on' : 'off') + (autoMuted ? ' (browser started the stream muted; click or press a key to unmute)' : ''));
