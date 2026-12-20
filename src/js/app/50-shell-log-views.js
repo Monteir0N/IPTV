@@ -34,6 +34,7 @@
     L.push(nativePrev() ? 'Preview placement: ' + (info.pgeo || '-') : 'Preview route: ' + (pEng.route() || '-'));
     L.push('Fullscreen: ' + (info.full || '-'));
     L.push('Last error: ' + (info.err || '-'));
+    if (info.note) L.push('Note: ' + info.note);
     L.push('');
     L.push('Host: ' + (hosted ? 'mHub app/browser' : 'plain browser'));
     if (dev) {

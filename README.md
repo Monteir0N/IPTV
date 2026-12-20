@@ -16,7 +16,7 @@ The version is shown in the top bar: check it after each deploy.
     npx playwright install chromium     # once, for the browser tests
     npm run build                       # src/ -> dist/iptv.html and iptv.html
     npm run check                       # static checks (no browser)
-    npm test                            # build + check + 70 browser tests against a fake mHub host
+    npm test                            # build + check + 74 browser tests against a fake mHub host
 
 Always bump `VERSION` in `src/js/app/10-core.js` for a change you will deploy. Commit the built `iptv.html` and `dist/iptv.html`
 together with `src/` (`check` fails if they are out of date). GitHub Actions (`.github/workflows/test.yml`) runs check + tests on every push.

@@ -55,7 +55,9 @@ class Hls {
   on(ev, fn) { (this.h[ev] = this.h[ev] || []).push(fn); }
   loadSource(u) { this.src = u; }
   attachMedia(el) { this.el = el; }
-  startLoad() {} destroy() { this.dead = true; }
+  startLoad(p) { (window.__rec = window.__rec || []).push('startLoad'); } stopLoad() {}
+  recoverMediaError() { (window.__rec = window.__rec || []).push('recover'); } swapAudioCodec() { (window.__rec = window.__rec || []).push('swap'); }
+  destroy() { this.dead = true; }
   emit(ev, d) { (this.h[ev] || []).forEach(f => f(ev, d)); }
 }
 Hls.Events = { MANIFEST_PARSED: 'manifestParsed', ERROR: 'hlsError' };

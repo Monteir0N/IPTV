@@ -1,7 +1,7 @@
 // [src/js/app] 40-state-helpers-search.js: state variables, helpers, search matcher, sound state. Part of ONE closure (joined by build.js), see README.md.
   // ---------- State ----------
   const st = { playlist: 'idle', epg: 'idle' };                      // drives the status chip
-  const info = { playlist: '', epg: '', preview: '', full: '', err: '', pgeo: '', tries: [] }; // current details, shown in the Log (no history)
+  const info = { playlist: '', epg: '', preview: '', full: '', err: '', note: '', pgeo: '', tries: [] }; // current details, shown in the Log (no history)
   let allCh = [];  // every entry of the playlist; `channels` is this list with duplicates merged (when the setting is on)
   let channels = [], sorted = [], view = [], group = '', query = '', limit = 200, epgMatched = 0, loadToken = 0;
   let starred = new Set();        // starred group names of the active playlist (shown at the top of the groups list)

@@ -8,7 +8,13 @@
   }
   const fEng = createEngine(video,
     e => fail(e),
-    () => { setMsg(''); if (active) { fullPlaying(active.c); info.full = active.c.name + ' \u00b7 playing'; refreshLog(); } });
+    () => { setMsg(''); if (active) { fullPlaying(active.c); info.full = active.c.name + ' \u00b7 playing'; refreshLog(); } },
+    why => { // hls.js has sound but no picture: with automatic switching on, move this channel to the native player
+      const a = active; if (!a) return;
+      info.note = a.c.name + ': ' + why;
+      if (autoEng && canNative() && !a.triedNative && !a.c._engSw) { a.c._engSw = 'native'; start(a.c, true); }
+      refreshLog();
+    });
   function stopFull() {
     fEng.close();
     if (sid) { try { mhub.video.close(sid); } catch (e) {} sid = null; }

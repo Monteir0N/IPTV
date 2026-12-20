@@ -1,7 +1,10 @@
 // [src/js/app] 90-engine-preview.js: playback engine (hls.js) and preview. Part of ONE closure (joined by build.js), see README.md.
   // ---------- Playback engine (hls.js through the host's stream proxy) ----------
-  function createEngine(el, onError, onPlaying) {
+  // onNoPicture(): hls.js plays sound but cannot show the picture (usually a video codec such as HEVC the browser cannot decode).
+  function createEngine(el, onError, onPlaying, onNoPicture) {
     let hls = null, stream = null, token = 0, route = '', segInfo = ''; // segInfo: size/type/first bytes of the last segment the bridge returned (for the Log)
+    let blobUrl = null, noPicTimer = 0, noPicSent = false; // blobUrl: synthetic one-segment playlist for a direct .ts stream
+    const rescues = { media: 0, network: 0 }; // recoveries tried since the stream last played
     const kick = () => {
       el.muted = !soundOn; el.volume = 1; // every new stream starts with the chosen sound state (a mute from an earlier stream never sticks)
       const p = el.play();
@@ -9,7 +12,9 @@
     };
     function close() {
       token++;
+      clearTimeout(noPicTimer); noPicSent = false; rescues.media = rescues.network = 0;
       if (hls) { hls.destroy(); hls = null; }
+      if (blobUrl) { try { URL.revokeObjectURL(blobUrl); } catch (e) {} blobUrl = null; }
       try { el.pause(); } catch (e) {}
       el.removeAttribute('src'); try { el.load(); } catch (e) {}
       if (stream && hosted) { try { mhub.closeStream(stream.url); } catch (e) {} }
@@ -60,25 +65,77 @@
         getCacheAge() { return null; }
       };
     }
+    // A fatal hls.js error is first tried to repair on the spot (like the hls.js docs advise): media errors twice (the second time
+    // also swapping the audio codec), network errors once. Refusals (HTTP 4xx) and playlist errors are not retried: the next route is quicker.
+    function rescue(d) {
+      const kind = d.type === 'mediaError' ? 'media' : d.type === 'networkError' ? 'network' : '';
+      if (!kind || !hls) return false;
+      if (kind === 'network' && (/^(manifest|level)Load/.test(d.details || '') || (d.response && d.response.code >= 400 && d.response.code < 500))) return false;
+      if (rescues[kind] >= (kind === 'media' ? 2 : 1)) return false;
+      const n = ++rescues[kind];
+      if (kind === 'network') { if (typeof hls.startLoad !== 'function') return false; hls.startLoad(el.currentTime || -1); }
+      else {
+        if (typeof hls.recoverMediaError !== 'function') return false;
+        if (n === 2 && typeof hls.swapAudioCodec === 'function') hls.swapAudioCodec();
+        hls.recoverMediaError();
+      }
+      info.note = 'hls.js repaired a ' + kind + ' error (' + (d.details || '?') + ') without restarting, attempt ' + n;
+      refreshLog();
+      return true;
+    }
+    function noPicture(my, why) {
+      if (noPicSent || my !== token || !onNoPicture) return;
+      noPicSent = true; onNoPicture(why);
+    }
+    // Direct MPEG-TS streams (.../123.ts) are no playlist: hls.js gets a made-up one-segment playlist that points at the stream.
+    const isTs = u => /\.ts(\?|$)/i.test(String(u).split('#')[0]) && !/\.m3u8?(\?|$)/i.test(u);
     function attach(s, c, my, headers) {
       route = s.bridge ? 'bridge (mhub.fetch)' : s.hybrid ? 'hybrid (playlist via mhub.fetch, segments via host proxy)' : (s.proxied ? 'host proxy' : 'direct') + (s.base ? ', base form' : s.proxied ? ', path form' : '');
       const isFile = /\.(mp4|mkv|webm|mp3|aac|ogg)(\?|$)/i.test(c.url);
       if (window.Hls && Hls.isSupported() && !isFile) {
-        const conf = {};
+        const conf = { enableWorker: true, startFragPrefetch: true, // (same settings another host-app uses with IPTV providers)
+          manifestLoadPolicy: { default: { maxTimeToFirstByteMs: 30000, maxLoadTimeMs: 35000, timeoutRetry: null, errorRetry: { maxNumRetry: 1, retryDelayMs: 300, maxRetryDelayMs: 300 } } } };
+        const ts = isTs(c.url) && !s.bridge; // (the bridge cannot carry an endless stream)
         if (s.bridge) conf.loader = bridgeLoader(headers);
-        else if (s.hybrid) conf.loader = hybridLoader(headers);
+        else if (s.hybrid && !ts) conf.loader = hybridLoader(headers);
         // Proxied stream: send every request (also root-relative and cross-host ones) through the host proxy.
         if (s.base) conf.xhrSetup = (xhr, url) => {
-          if (!url.startsWith(s.base)) xhr.open('GET', s.base + '?u=' + encodeURIComponent(url), true);
+          if (!url.startsWith(s.base) && !url.startsWith('blob:')) xhr.open('GET', s.base + '?u=' + encodeURIComponent(url), true);
         };
+        let src = s.base ? c.url : s.url;
+        if (ts) { // the one segment is the stream itself (through the host proxy when there is one); fetched progressively
+          const seg = s.base ? s.base + '?u=' + encodeURIComponent(c.url) : s.url;
+          blobUrl = URL.createObjectURL(new Blob(['#EXTM3U\n#EXT-X-VERSION:3\n#EXT-X-TARGETDURATION:99999\n#EXT-X-MEDIA-SEQUENCE:0\n#EXTINF:99999,\n' + seg + '\n#EXT-X-ENDLIST\n'], { type: 'application/x-mpegURL' }));
+          src = blobUrl; conf.progressive = true; route += ', direct .ts stream';
+        }
         hls = new Hls(conf);
         hls.on(Hls.Events.MANIFEST_PARSED, kick);
+        const ev = Hls.Events;
+        if (ev.LEVEL_LOADED) hls.on(ev.LEVEL_LOADED, (_, d) => { // live: start at the beginning of the segment nearest to the live edge (once)
+          if (hls.__synced) return; hls.__synced = true;
+          try {
+            const det = d && d.details, pos = hls.liveSyncPosition;
+            if (!det || !det.live || typeof pos !== 'number') return;
+            const fr = det.fragments || [], i = fr.findIndex(f => pos >= f.start && pos < f.start + f.duration);
+            if (i < 0) return;
+            const k = pos - fr[i].start > fr[i].duration / 2 && i + 2 < fr.length ? i + 1 : i, at = fr[k].start;
+            if (Math.abs(at - pos) >= 0.25 && !blobUrl) { hls.stopLoad(); hls.startLoad(at + 0.01); }
+          } catch (e) {}
+        });
+        // Sound without picture: audio is buffered but the video track never is (codec the browser cannot decode).
+        let tr = null;
+        if (ev.BUFFER_APPENDED) hls.on(ev.BUFFER_APPENDED, (_, d) => { tr = d && d.timeRanges; });
+        if (ev.FRAG_BUFFERED) hls.on(ev.FRAG_BUFFERED, (_, d) => {
+          if (!d || !d.frag || d.frag.type !== 'main' || !tr || !tr.video || tr.video.length || !tr.audio || !tr.audio.length) return;
+          noPicture(my, 'audio only: the video track is not decodable by hls.js');
+        });
         hls.on(Hls.Events.ERROR, (_, d) => {
           if (!d.fatal || my !== token) return;
+          if (rescue(d)) return;
           let host = ''; try { host = new URL((d.frag && d.frag.url) || d.url, location.href).host; } catch (e) {}
           onError(new Error(d.details + (d.response ? ' HTTP ' + d.response.code : '') + (host ? ' @' + host : '') + (d.reason ? ' [' + d.reason + ']' : '') + (s.bridge && segInfo ? ' [last segment: ' + segInfo + ']' : '')));
         });
-        hls.loadSource(s.base ? c.url : s.url);
+        hls.loadSource(src);
         hls.attachMedia(el);
       } else { el.src = s.url; kick(); }
     }
@@ -95,7 +152,14 @@
         attach(s, c, my, headers);
       } catch (e) { if (my === token) onError(e); }
     }
-    el.onplaying = () => { if (onPlaying) onPlaying(); };
+    el.onplaying = () => {
+      rescues.media = rescues.network = 0;
+      if (hls && onNoPicture) { // slower check: still no picture size a few seconds after playing started
+        const my = token; clearTimeout(noPicTimer);
+        noPicTimer = setTimeout(() => { if (hls && my === token && !el.paused && el.readyState >= 2 && !el.videoWidth) noPicture(my, 'audio only: no picture after 4 s'); }, 4000);
+      }
+      if (onPlaying) onPlaying();
+    };
     el.onerror = () => { if (el.getAttribute('src')) onError(new Error('Media error')); };
     return { open, close, route: () => route };
   }
@@ -189,6 +253,26 @@
     if (!pSid || placeRaf) return;
     placeRaf = requestAnimationFrame(() => { placeRaf = 0; placeNative(force); });
   }
+  // Codec/format problem with automatic switching on: try the other player once. Returns true when a switch was started.
+  function switchEngine(c, msg) {
+    if (!(autoEng && !c._engSw && codecError(msg) && (pNativeNow || canNative()))) return false;
+    const was = pNativeNow ? 'native' : 'hls';
+    c._engSw = was === 'native' ? 'hls' : 'native';
+    info.err = 'Preview: ' + msg + ' - switching player to ' + c._engSw;
+    info.preview = c.name + ' \u00b7 switching to ' + (c._engSw === 'native' ? 'native' : 'hls.js') + ' player';
+    setPMsg('Trying the other player\u2026');
+    pTry = 0; pOrder = routeOrder(c); pClose(); clearTimeout(pTimer);
+    pTimer = setTimeout(() => { if (sel === c && player.hidden && !vBrowse.hidden) pOpen(c, 0); }, ZAP_WAIT);
+    refreshLog(); return true;
+  }
+  // hls.js plays the sound but cannot show a picture: with automatic switching on that is a reason to try the native player at once
+  // (no other hls.js route would help). With it off nothing changes: it may be a radio channel.
+  function previewNoPicture(why) {
+    const c = sel; if (!c) return;
+    info.note = c.name + ': ' + why;
+    if (adopted) { if (autoEng && canNative() && !(active && active.triedNative)) { c._engSw = 'native'; reopenFull(c); } refreshLog(); return; }
+    if (!switchEngine(c, 'No picture: ' + why)) refreshLog();
+  }
   function previewError(e) {
     const c = sel; if (!c) return;
     if (adopted) { if (fullNext(c, explain(e))) return; setMsg('Playback failed: ' + explain(e)); info.err = 'Fullscreen (shared): ' + explain(e); markRow(c); refreshLog(); return; }
@@ -203,16 +287,7 @@
       pTimer = setTimeout(() => { if (sel === c && player.hidden && !vBrowse.hidden) pOpen(c, pTry); }, 1000);
       refreshLog(); return;
     }
-    if (autoEng && !c._engSw && codecError(msg) && (pNativeNow || canNative())) { // codec/format error: try the other player once
-      const was = pNativeNow ? 'native' : 'hls';
-      c._engSw = was === 'native' ? 'hls' : 'native';
-      info.err = 'Preview: ' + msg + ' - switching player to ' + c._engSw;
-      info.preview = c.name + ' \u00b7 switching to ' + (c._engSw === 'native' ? 'native' : 'hls.js') + ' player';
-      setPMsg('Trying the other player\u2026');
-      pTry = 0; pOrder = routeOrder(c); pClose(); clearTimeout(pTimer);
-      pTimer = setTimeout(() => { if (sel === c && player.hidden && !vBrowse.hidden) pOpen(c, 0); }, ZAP_WAIT);
-      refreshLog(); return;
-    }
+    if (switchEngine(c, msg)) return;
     if (nextSource(c)) { // every route failed for this source: count it and try the next duplicate source
       markRow(c);
       info.err = 'Preview: source failed (' + msg + '), trying backup ' + (c.si + 1) + '/' + c.srcs.length;
@@ -248,7 +323,7 @@
     info.preview = (sel ? sel.name : '') + ' \u00b7 playing' + (nativePrev() ? ' (native)' : '') + (pTry ? ' (after ' + pTry + ' failed attempt' + (pTry > 1 ? 's' : '') + ')' : '') + ' [' + pRoute + ']';
     refreshLog();
   }
-  const pEng = createEngine(pv, previewError, previewPlaying);
+  const pEng = createEngine(pv, previewError, previewPlaying, previewNoPicture);
   function onNativePreview(d) { // events of the native preview session
     if (d.ev === 'meta') { pMeta = { width: d.width, height: d.height }; schedPlace(true); }
     else if (d.ev === 'frame') {
