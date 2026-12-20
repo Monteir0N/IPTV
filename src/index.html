@@ -44,7 +44,7 @@
 
   STORAGE KEYS (mhub.storage, else localStorage)
     lists (JSON array of {id,name,url,epg,referer,ua}), active, favs (stable channel keys: 'id:<tvg-id>' or 'nm:<group>|<name>'; legacy entries are URLs),
-    sg:<playlistId> (starred groups), dead:<playlistId> (failing urls), sp:<playlistId> (source picked per merged channel), merge / hidedead ('1'/'0'), pmode:<playlistId> ('native'|'hls'), route:<playlistId> (hls method that worked: proxy|hybrid), sort ('az'|'pl'), (no engine setting any more).
+    sg:<playlistId> (starred groups), dead:<playlistId> (failing urls), sp:<playlistId> (source picked per merged channel), merge / hidedead ('1'/'0'), pmode:<playlistId> ('native'|'hls'), route:<playlistId> (hls method that worked: proxy|hybrid), sort ('az'|'pl'), (no engine setting any more). IndexedDB: epg:<id>, fh:<id> (linked local playlist file), pl:<id> (stored copy of a local playlist).
     IndexedDB 'private-iptv' -> store 'kv': parsed guides, key epg:<playlistId>, 6 h fresh.
 
   KNOWN WEAK SPOTS
@@ -165,6 +165,15 @@
           <input id="eName" type="text" placeholder="e.g. Home IPTV"></label>
         <label>Playlist URL (.m3u / .m3u8)
           <input id="eUrl" type="url" placeholder="https://example.com/my-private-list.m3u8"></label>
+        <div id="eLocalRow">
+          <span>Or a playlist on this device</span>
+          <button type="button" id="eFile">Choose a file&hellip;</button>
+          <button type="button" id="eLocalClear" hidden>Remove local playlist</button>
+          <p id="eLocalInfo" class="mut"></p>
+          <input id="eFilePick" type="file" accept=".m3u,.m3u8,.txt,audio/x-mpegurl,application/vnd.apple.mpegurl,text/plain" hidden>
+        </div>
+        <label>&hellip; or paste the playlist text
+          <textarea id="eText" rows="4" placeholder="#EXTM3U&#10;#EXTINF:-1,Channel&#10;http://..."></textarea></label>
         <label>EPG URL(s), XMLTV (.xml or .xml.gz, optional; the playlist header's own guide addresses are used when empty)
           <input id="eEpg" type="text" placeholder="https://example.com/epg.xml.gz (several: separate with commas or spaces)"></label>
         <label>Stream Referer (optional)

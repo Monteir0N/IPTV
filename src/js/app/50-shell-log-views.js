@@ -18,7 +18,7 @@
     L.push('Sort: ' + (sortMode === 'az' ? 'alphabetical' : 'playlist order') + ' \u00b7 Search: ' + (query.trim() ? JSON.stringify(query.trim()) : '-') + (/^\/.+\/$/.test(query.trim()) ? ' (raw regex)' : ' (fuzzy)'));
     L.push('Favorites: ' + favCount() + ' channels \u00b7 Starred groups: ' + (starred.size ? [...starred].join(', ') : '-'));
     L.push('');
-    L.push('Playlist: ' + (cfg.name || '-') + (cfg.url ? ' (' + hostOf(cfg.url) + ')' : ''));
+    L.push('Playlist: ' + (cfg.name || '-') + (cfg.url ? ' (' + hostOf(cfg.url) + ')' : cfg.local ? ' (local ' + (cfg.local === 'file' ? 'file link' : 'copy') + ': ' + (cfg.fname || '') + ')' : ''));
     L.push('Playlist status: ' + (info.playlist || '-'));
     const eu = cfg.epg || playlistEpg;
     const eus = epgUrlList(eu);

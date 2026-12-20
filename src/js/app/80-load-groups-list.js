@@ -16,6 +16,21 @@
   function setListMsg(t) { const l = $('#list'); l.textContent = ''; l.append(mk('div', 'empty', t)); }
   // Fetches the active playlist (mhub.fetch = no CORS), parses it, builds the groups, then starts
   // the EPG load in the background. `loadToken` drops results of an older, superseded load.
+  // Text of a local playlist: read again from the linked file (desktop) or taken from the copy kept in this app.
+  async function localText(c) {
+    if (c.local === 'copy') {
+      const t = await idbGet('pl:' + c.id);
+      if (typeof t !== 'string' || !t) throw new Error('The stored copy of this playlist is gone. Choose the file again (Manage playlists > Edit).');
+      return t;
+    }
+    const h = await idbGet('fh:' + c.id);
+    if (!h || typeof h.getFile !== 'function') throw new Error('The link to this playlist file is gone. Choose the file again (Manage playlists > Edit).');
+    let perm = 'prompt';
+    try { perm = await h.queryPermission({ mode: 'read' }); if (perm !== 'granted') perm = await h.requestPermission({ mode: 'read' }); } catch (e) {}
+    if (perm !== 'granted') { const e = new Error('Allow access to the file "' + (c.fname || h.name) + '" to load this playlist.'); e.needPerm = h; throw e; }
+    let f; try { f = await h.getFile(); } catch (e) { throw new Error('The file "' + (c.fname || h.name) + '" cannot be read (moved or deleted?). Choose it again (Manage playlists > Edit).'); }
+    return f.text();
+  }
   async function load() {
     const my = ++loadToken;
     const pid = activeId;
@@ -25,17 +40,23 @@
     playerMode = (await kv.get('pmode:' + pid)) === 'hls' ? 'hls' : 'native';
     updatePlayerBtn();
     resetState();
-    if (!cfg.url) { st.playlist = 'idle'; renderTop(); if (lists.length) showManager(); else showEdit(null); return; }
+    if (!cfg.url && !cfg.local) { st.playlist = 'idle'; renderTop(); if (lists.length) showManager(); else showEdit(null); return; }
     st.playlist = 'loading'; info.playlist = 'Loading playlist\u2026'; renderTop();
     screen('browse');
     $('#note').hidden = hosted;
     setListMsg('Loading playlist\u2026');
     try {
-      const res = await mhub.fetch(cfg.url);
-      if (!res.ok) throw new Error('Playlist HTTP ' + res.status);
-      const text = await res.text();
+      let text, base;
+      if (cfg.local) {
+        text = await localText(cfg); base = undefined; // (relative entries cannot be resolved without an address)
+        if (!/#EXTINF/i.test(text)) throw new Error('That file is not a channel playlist (no #EXTINF lines found)');
+      } else {
+        const res = await mhub.fetch(cfg.url);
+        if (!res.ok) throw new Error('Playlist HTTP ' + res.status);
+        text = await res.text(); base = res.url || cfg.url;
+      }
       if (my !== loadToken) return;
-      const chs = parseM3U(text, res.url || cfg.url);
+      const chs = parseM3U(text, base);
       if (!chs.length) throw new Error('No channels found in the playlist');
       chs.forEach((c, i) => { c.num = i + 1; c._n = fold(c.name); });
       const sg = parse(await kv.get('sg:' + pid), []);
@@ -60,6 +81,11 @@
       st.playlist = 'fail';
       info.playlist = 'Could not load playlist: ' + explain(e); info.err = info.playlist;
       setListMsg(info.playlist);
+      if (e && e.needPerm) { // the browser wants a click before it reads the file again
+        const b = mk('button', 'ch', 'Allow access to the file');
+        b.onclick = async () => { let p = 'denied'; try { p = await e.needPerm.requestPermission({ mode: 'read' }); } catch (x) {} if (p === 'granted') load(); else setListMsg('Access to the file was not allowed.'); };
+        $('#list').append(b); b.focus();
+      }
       renderTop();
     }
   }

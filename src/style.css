@@ -113,6 +113,9 @@
   #vSettings label,#setup label,#edit label{display:grid;gap:4px;color:var(--mut)}
   #plist{display:grid;gap:8px}
   #eErr{color:var(--bad);margin:0}
+  #eLocalRow{display:grid;gap:6px;justify-items:start;color:var(--mut)}
+  #eLocalRow p{margin:0}
+  #eText{width:100%;min-height:80px;font:11px/1.35 ui-monospace,Consolas,monospace}
   #logText{background:#0b101b;border-radius:10px;padding:12px;margin:0;white-space:pre-wrap;word-break:break-word;font:12px/1.5 ui-monospace,Menlo,Consolas,monospace;color:#cfd8ea}
   h2,h3{margin:0}
 

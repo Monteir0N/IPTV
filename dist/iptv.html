@@ -44,7 +44,7 @@
 
   STORAGE KEYS (mhub.storage, else localStorage)
     lists (JSON array of {id,name,url,epg,referer,ua}), active, favs (stable channel keys: 'id:<tvg-id>' or 'nm:<group>|<name>'; legacy entries are URLs),
-    sg:<playlistId> (starred groups), dead:<playlistId> (failing urls), sp:<playlistId> (source picked per merged channel), merge / hidedead ('1'/'0'), pmode:<playlistId> ('native'|'hls'), route:<playlistId> (hls method that worked: proxy|hybrid), sort ('az'|'pl'), (no engine setting any more).
+    sg:<playlistId> (starred groups), dead:<playlistId> (failing urls), sp:<playlistId> (source picked per merged channel), merge / hidedead ('1'/'0'), pmode:<playlistId> ('native'|'hls'), route:<playlistId> (hls method that worked: proxy|hybrid), sort ('az'|'pl'), (no engine setting any more). IndexedDB: epg:<id>, fh:<id> (linked local playlist file), pl:<id> (stored copy of a local playlist).
     IndexedDB 'private-iptv' -> store 'kv': parsed guides, key epg:<playlistId>, 6 h fresh.
 
   KNOWN WEAK SPOTS
@@ -202,6 +202,9 @@ if (!window.mhub) window.mhub = { ready: Promise.resolve(false), hosted: false, 
   #vSettings label,#setup label,#edit label{display:grid;gap:4px;color:var(--mut)}
   #plist{display:grid;gap:8px}
   #eErr{color:var(--bad);margin:0}
+  #eLocalRow{display:grid;gap:6px;justify-items:start;color:var(--mut)}
+  #eLocalRow p{margin:0}
+  #eText{width:100%;min-height:80px;font:11px/1.35 ui-monospace,Consolas,monospace}
   #logText{background:#0b101b;border-radius:10px;padding:12px;margin:0;white-space:pre-wrap;word-break:break-word;font:12px/1.5 ui-monospace,Menlo,Consolas,monospace;color:#cfd8ea}
   h2,h3{margin:0}
 
@@ -389,6 +392,15 @@ if (!window.mhub) window.mhub = { ready: Promise.resolve(false), hosted: false, 
           <input id="eName" type="text" placeholder="e.g. Home IPTV"></label>
         <label>Playlist URL (.m3u / .m3u8)
           <input id="eUrl" type="url" placeholder="https://example.com/my-private-list.m3u8"></label>
+        <div id="eLocalRow">
+          <span>Or a playlist on this device</span>
+          <button type="button" id="eFile">Choose a file&hellip;</button>
+          <button type="button" id="eLocalClear" hidden>Remove local playlist</button>
+          <p id="eLocalInfo" class="mut"></p>
+          <input id="eFilePick" type="file" accept=".m3u,.m3u8,.txt,audio/x-mpegurl,application/vnd.apple.mpegurl,text/plain" hidden>
+        </div>
+        <label>&hellip; or paste the playlist text
+          <textarea id="eText" rows="4" placeholder="#EXTM3U&#10;#EXTINF:-1,Channel&#10;http://..."></textarea></label>
         <label>EPG URL(s), XMLTV (.xml or .xml.gz, optional; the playlist header's own guide addresses are used when empty)
           <input id="eEpg" type="text" placeholder="https://example.com/epg.xml.gz (several: separate with commas or spaces)"></label>
         <label>Stream Referer (optional)
@@ -567,7 +579,7 @@ function epgWorkerMain() {
 // [src/js/app] 10-core.js: core: version, storage helpers (kv, IndexedDB). Part of ONE closure (joined by build.js), see README.md.
 (async () => {
   // Bump this on every change so you can verify a new deploy is live (top bar and Log).
-  const VERSION = '2.24.0 \u00b7 2026-12-20'; // 2.24.0: hls.js repairs fatal media/network errors before failing, direct .ts streams play through hls.js, sound-without-picture triggers the automatic player switch, live-edge start + longer manifest timeout; 2.23.0: several guide addresses per playlist are all loaded and merged; 2.22.1: a failing source in fullscreen now moves on to the next source by itself (like the preview); 2.22.0: channel by number in fullscreen (type digits), build writes the root copy, checks + CI; 2.21.1: Manage playlists/list bar/Settings toggle their panel, Settings sits at the bottom of the rail; 2.21.0: Manage playlists and Settings are separate screens, optional automatic player switch on codec errors (per-channel memory); 2.20.0: redesigned fullscreen bar (icons, big channel tile, guide with progress bar, favorite button); 2.19.0: pause/sound/exit buttons in the fullscreen bar, one sound state for every stream (fixes lost sound after switching), code split into src/; 2.18.0: source switching in preview, fullscreen navigation bar with channel list; 2.17.0: failing-link marks, duplicate sources with failover, settings backup/restore; 2.16.0: favorites by stable key (tvg-id / group+name), route table + per-channel route memory; 2.15.0: search applied by button/Enter with icon, LIVE/Soon button, new placeholder; 2.14.1: always leave fullscreen when the player closes; 2.14.0: double click opens/closes fullscreen, Up/Down zap, no preview/fullscreen buttons, 0.5 s zap pause; 2.13.0: fullscreen reuses the preview's connection; 2.12.0: groups show total/EPG-matched counts; 2.11.0: EPG matching also uses tvg-name and ignores country tags/quality words; 2.10.1: native preview uses the same headers as fullscreen; 2.10.0: manual Player toggle in the rail, remembered per playlist; Manage playlists button on top; 2.9.0: route order native, hybrid, proxy; 1 s before each attempt; remembered per playlist; 2.8.0: automatic engine (hls.js then native) shared by preview and fullscreen; 2.7.9: fullscreen waits 1.3 s after a running preview; 2.7.8: hybrid preview route (playlist via bridge, segments via proxy); 2.7.7: Log lists every preview attempt; 2.7.6: preview tries proxy, proxy+VLC UA, then bridge; 2.7.5: Log shows what the bridge returned for a segment; 2.7.4: preview retry uses mhub.fetch bridge route; 2.7.3: preview defaults to hls.js; 2.7.2: zoom re-send; 2.7.1: comments only
+  const VERSION = '2.25.0 \u00b7 2026-12-20'; // 2.25.0: local playlists (a link to a file on desktop, a stored copy elsewhere or from pasted text); 2.24.0: hls.js repairs fatal media/network errors before failing, direct .ts streams play through hls.js, sound-without-picture triggers the automatic player switch, live-edge start + longer manifest timeout; 2.23.0: several guide addresses per playlist are all loaded and merged; 2.22.1: a failing source in fullscreen now moves on to the next source by itself (like the preview); 2.22.0: channel by number in fullscreen (type digits), build writes the root copy, checks + CI; 2.21.1: Manage playlists/list bar/Settings toggle their panel, Settings sits at the bottom of the rail; 2.21.0: Manage playlists and Settings are separate screens, optional automatic player switch on codec errors (per-channel memory); 2.20.0: redesigned fullscreen bar (icons, big channel tile, guide with progress bar, favorite button); 2.19.0: pause/sound/exit buttons in the fullscreen bar, one sound state for every stream (fixes lost sound after switching), code split into src/; 2.18.0: source switching in preview, fullscreen navigation bar with channel list; 2.17.0: failing-link marks, duplicate sources with failover, settings backup/restore; 2.16.0: favorites by stable key (tvg-id / group+name), route table + per-channel route memory; 2.15.0: search applied by button/Enter with icon, LIVE/Soon button, new placeholder; 2.14.1: always leave fullscreen when the player closes; 2.14.0: double click opens/closes fullscreen, Up/Down zap, no preview/fullscreen buttons, 0.5 s zap pause; 2.13.0: fullscreen reuses the preview's connection; 2.12.0: groups show total/EPG-matched counts; 2.11.0: EPG matching also uses tvg-name and ignores country tags/quality words; 2.10.1: native preview uses the same headers as fullscreen; 2.10.0: manual Player toggle in the rail, remembered per playlist; Manage playlists button on top; 2.9.0: route order native, hybrid, proxy; 1 s before each attempt; remembered per playlist; 2.8.0: automatic engine (hls.js then native) shared by preview and fullscreen; 2.7.9: fullscreen waits 1.3 s after a running preview; 2.7.8: hybrid preview route (playlist via bridge, segments via proxy); 2.7.7: Log lists every preview attempt; 2.7.6: preview tries proxy, proxy+VLC UA, then bridge; 2.7.5: Log shows what the bridge returned for a segment; 2.7.4: preview retry uses mhub.fetch bridge route; 2.7.3: preview defaults to hls.js; 2.7.2: zoom re-send; 2.7.1: comments only
 
   const $ = s => document.querySelector(s);
   $('#ver').textContent = 'v' + VERSION.split(' ')[0];
@@ -623,7 +635,8 @@ function epgWorkerMain() {
         t.objectStore('kv').put(v, k);
         t.oncomplete = res; t.onerror = () => rej(t.error);
       });
-    } catch (e) {}
+      return true;
+    } catch (e) { return false; }
   }
   async function idbDel(k) {
     try {
@@ -890,7 +903,7 @@ function epgWorkerMain() {
     L.push('Sort: ' + (sortMode === 'az' ? 'alphabetical' : 'playlist order') + ' \u00b7 Search: ' + (query.trim() ? JSON.stringify(query.trim()) : '-') + (/^\/.+\/$/.test(query.trim()) ? ' (raw regex)' : ' (fuzzy)'));
     L.push('Favorites: ' + favCount() + ' channels \u00b7 Starred groups: ' + (starred.size ? [...starred].join(', ') : '-'));
     L.push('');
-    L.push('Playlist: ' + (cfg.name || '-') + (cfg.url ? ' (' + hostOf(cfg.url) + ')' : ''));
+    L.push('Playlist: ' + (cfg.name || '-') + (cfg.url ? ' (' + hostOf(cfg.url) + ')' : cfg.local ? ' (local ' + (cfg.local === 'file' ? 'file link' : 'copy') + ': ' + (cfg.fname || '') + ')' : ''));
     L.push('Playlist status: ' + (info.playlist || '-'));
     const eu = cfg.epg || playlistEpg;
     const eus = epgUrlList(eu);
@@ -1246,7 +1259,7 @@ function epgWorkerMain() {
       const b = mk('button', 'ch');
       const t = mk('div', 'txt');
       t.append(mk('span', 'nm', (p.id === activeId ? '\u25cf ' : '') + p.name),
-               mk('span', 'now', hostOf(p.url) + (p.epg ? ' \u00b7 EPG' : '')));
+               mk('span', 'now', (p.local ? (p.local === 'file' ? 'Local file: ' : 'Local copy: ') + (p.fname || '') : hostOf(p.url)) + (p.epg ? ' \u00b7 EPG' : '')));
       b.append(t);
       b.onclick = () => { if (p.id === activeId && channels.length) screen('browse'); else openList(p.id); };
       const ed = mk('button', 'star', 'Edit');
@@ -1259,9 +1272,38 @@ function epgWorkerMain() {
     screen('setup');
     const first = $('#plist .ch'); (first || $('#addPl')).focus();
   }
+  // Local playlist picked in the edit form: { kind: 'file' (link to the file, desktop) | 'copy' (text kept in this app), handle, text, label }.
+  // keep:true = the saved one is unchanged. null = none.
+  let eLoc = null;
+  const canPick = () => typeof window.showOpenFilePicker === 'function';
+  function showLocal() {
+    $('#eLocalInfo').textContent = eLoc ? 'Local playlist: ' + eLoc.label + (eLoc.kind === 'file' ? ' (a link to the file: Reload reads it again)' : ' (a copy kept in this app: choose the file again to update it)') : '';
+    $('#eLocalClear').hidden = !eLoc;
+    $('#eFile').textContent = eLoc ? 'Choose another file\u2026' : 'Choose a file\u2026';
+  }
+  $('#eFile').onclick = async () => {
+    if (canPick()) {
+      try {
+        const [h] = await window.showOpenFilePicker({ multiple: false, types: [{ description: 'Playlist', accept: { 'text/plain': ['.m3u', '.m3u8', '.txt'] } }] });
+        eLoc = { kind: 'file', handle: h, label: h.name }; $('#eErr').textContent = ''; showLocal(); return;
+      } catch (e) { if (e && e.name === 'AbortError') return; /* no picker after all: use the ordinary file box */ }
+    }
+    $('#eFilePick').click();
+  };
+  $('#eFilePick').onchange = async e => {
+    const f = e.target.files && e.target.files[0]; e.target.value = ''; if (!f) return;
+    if (f.size > 60e6) { $('#eErr').textContent = 'That file is too large to be a playlist.'; return; }
+    eLoc = { kind: 'copy', text: await f.text(), label: f.name }; $('#eErr').textContent = ''; showLocal();
+  };
+  $('#eLocalClear').onclick = () => { eLoc = null; showLocal(); };
+  async function saveLocalData(id, loc) { // keeps the chosen playlist for the list `id`; false if the browser refused to store it
+    if (loc.kind === 'file') { const ok = await idbSet('fh:' + id, loc.handle); idbDel('pl:' + id); return ok; }
+    const ok = await idbSet('pl:' + id, loc.text); idbDel('fh:' + id); return ok;
+  }
   function showEdit(id) {
     editId = id; delArmed = false;
     const p = id ? lists.find(x => x.id === id) : null;
+    eLoc = p && p.local ? { keep: true, kind: p.local, label: p.fname || '' } : null; $('#eText').value = ''; showLocal();
     $('#eTitle').textContent = p ? 'Edit playlist' : 'Add playlist';
     $('#eName').value = p ? p.name : ''; $('#eUrl').value = p ? p.url : '';
     $('#eEpg').value = p ? (p.epg || '') : ''; $('#eRef').value = p ? (p.referer || '') : ''; $('#eUa').value = p ? (p.ua || '') : '';
@@ -1325,7 +1367,7 @@ function epgWorkerMain() {
       const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([txt], { type: 'application/json' }));
       a.download = 'iptv-settings.json'; document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 4000);
     } catch (e) {}
-    bkMsg('Exported ' + Object.keys(obj.data).length + ' items' + (copied ? ', copied to the clipboard' : '') + '. A file iptv-settings.json was offered for download; if nothing downloaded, copy the text below. It contains your playlist URLs: keep it private.');
+    bkMsg('Exported ' + Object.keys(obj.data).length + ' items' + (copied ? ', copied to the clipboard' : '') + '. A file iptv-settings.json was offered for download; if nothing downloaded, copy the text below. It contains your playlist URLs: keep it private. Local playlists are listed, but their files are not included: choose them again after importing.');
   };
   $('#bkFileBtn').onclick = () => $('#bkFile').click();
   $('#bkFile').onchange = async e => {
@@ -1366,19 +1408,34 @@ function epgWorkerMain() {
   $('#eSave').onclick = async () => {
     const err = m => { $('#eErr').textContent = m; };
     const url = $('#eUrl').value.trim();
-    if (!url) { err('Playlist URL is required.'); return; }
-    try { new URL(url); } catch (e) { err('The playlist URL does not look valid.'); return; }
+    const pasted = $('#eText').value.trim();
+    let loc = eLoc;
+    if (pasted) { // pasted text wins over a file chosen earlier
+      if (!/^#EXTM3U/i.test(pasted) && !/#EXTINF/i.test(pasted)) { err('The pasted text does not look like a playlist (#EXTM3U ...).'); return; }
+      loc = { kind: 'copy', text: pasted, label: 'pasted text' };
+    }
+    if (loc && url) { err('Use either a playlist address or a local playlist, not both. Clear one of them.'); return; }
+    if (!loc && !url) { err('A playlist address (URL), a file or pasted text is required.'); return; }
+    if (url) { try { new URL(url); } catch (e) { err('The playlist URL does not look valid.'); return; } }
     const epgUrl = $('#eEpg').value.trim();
     if (epgUrl) { try { new URL(epgUrl); } catch (e) { err('The EPG URL does not look valid.'); return; } }
     let name = $('#eName').value.trim();
-    if (!name) name = hostOf(url) || 'Playlist';
+    if (!name) name = loc ? String(loc.label || 'Local playlist').replace(/\.(m3u8?|txt)$/i, '') : (hostOf(url) || 'Playlist');
     const old = editId ? lists.find(x => x.id === editId) : null;
     const np = { id: old ? old.id : newId(), name, url, epg: epgUrl, referer: $('#eRef').value.trim(), ua: $('#eUa').value.trim() };
+    let newLocal = false;
+    if (loc) {
+      np.local = loc.kind; np.fname = loc.label || '';
+      if (!loc.keep) { // a new file or text: store it (the old one, if any, is replaced)
+        if (!(await saveLocalData(np.id, loc))) { err('This browser would not store the playlist (storage full or blocked).'); return; }
+        newLocal = true;
+      }
+    } else if (old && old.local) { idbDel('fh:' + old.id); idbDel('pl:' + old.id); } // switched back to an address
     if (old) lists[lists.indexOf(old)] = np; else lists.push(np);
     await saveLists();
     if (!old) { openList(np.id); return; }
     if (np.id === activeId) {
-      const same = old.url === np.url && (old.epg || '') === np.epg && (old.referer || '') === np.referer && (old.ua || '') === np.ua;
+      const same = !newLocal && old.url === np.url && (old.local || '') === (np.local || '') && (old.epg || '') === np.epg && (old.referer || '') === np.referer && (old.ua || '') === np.ua;
       cfg = np;
       if (same) { renderTop(); showManager(); } else load();
     } else showManager();
@@ -1388,7 +1445,7 @@ function epgWorkerMain() {
     const id = editId;
     lists = lists.filter(p => p.id !== id);
     await saveLists();
-    idbDel('epg:' + id);
+    idbDel('epg:' + id); idbDel('fh:' + id); idbDel('pl:' + id);
     kv.set('sg:' + id, '[]'); // forget its starred groups
     if (id === activeId) {
       if (lists.length) openList(lists[0].id);
@@ -1414,6 +1471,21 @@ function epgWorkerMain() {
   function setListMsg(t) { const l = $('#list'); l.textContent = ''; l.append(mk('div', 'empty', t)); }
   // Fetches the active playlist (mhub.fetch = no CORS), parses it, builds the groups, then starts
   // the EPG load in the background. `loadToken` drops results of an older, superseded load.
+  // Text of a local playlist: read again from the linked file (desktop) or taken from the copy kept in this app.
+  async function localText(c) {
+    if (c.local === 'copy') {
+      const t = await idbGet('pl:' + c.id);
+      if (typeof t !== 'string' || !t) throw new Error('The stored copy of this playlist is gone. Choose the file again (Manage playlists > Edit).');
+      return t;
+    }
+    const h = await idbGet('fh:' + c.id);
+    if (!h || typeof h.getFile !== 'function') throw new Error('The link to this playlist file is gone. Choose the file again (Manage playlists > Edit).');
+    let perm = 'prompt';
+    try { perm = await h.queryPermission({ mode: 'read' }); if (perm !== 'granted') perm = await h.requestPermission({ mode: 'read' }); } catch (e) {}
+    if (perm !== 'granted') { const e = new Error('Allow access to the file "' + (c.fname || h.name) + '" to load this playlist.'); e.needPerm = h; throw e; }
+    let f; try { f = await h.getFile(); } catch (e) { throw new Error('The file "' + (c.fname || h.name) + '" cannot be read (moved or deleted?). Choose it again (Manage playlists > Edit).'); }
+    return f.text();
+  }
   async function load() {
     const my = ++loadToken;
     const pid = activeId;
@@ -1423,17 +1495,23 @@ function epgWorkerMain() {
     playerMode = (await kv.get('pmode:' + pid)) === 'hls' ? 'hls' : 'native';
     updatePlayerBtn();
     resetState();
-    if (!cfg.url) { st.playlist = 'idle'; renderTop(); if (lists.length) showManager(); else showEdit(null); return; }
+    if (!cfg.url && !cfg.local) { st.playlist = 'idle'; renderTop(); if (lists.length) showManager(); else showEdit(null); return; }
     st.playlist = 'loading'; info.playlist = 'Loading playlist\u2026'; renderTop();
     screen('browse');
     $('#note').hidden = hosted;
     setListMsg('Loading playlist\u2026');
     try {
-      const res = await mhub.fetch(cfg.url);
-      if (!res.ok) throw new Error('Playlist HTTP ' + res.status);
-      const text = await res.text();
+      let text, base;
+      if (cfg.local) {
+        text = await localText(cfg); base = undefined; // (relative entries cannot be resolved without an address)
+        if (!/#EXTINF/i.test(text)) throw new Error('That file is not a channel playlist (no #EXTINF lines found)');
+      } else {
+        const res = await mhub.fetch(cfg.url);
+        if (!res.ok) throw new Error('Playlist HTTP ' + res.status);
+        text = await res.text(); base = res.url || cfg.url;
+      }
       if (my !== loadToken) return;
-      const chs = parseM3U(text, res.url || cfg.url);
+      const chs = parseM3U(text, base);
       if (!chs.length) throw new Error('No channels found in the playlist');
       chs.forEach((c, i) => { c.num = i + 1; c._n = fold(c.name); });
       const sg = parse(await kv.get('sg:' + pid), []);
@@ -1458,6 +1536,11 @@ function epgWorkerMain() {
       st.playlist = 'fail';
       info.playlist = 'Could not load playlist: ' + explain(e); info.err = info.playlist;
       setListMsg(info.playlist);
+      if (e && e.needPerm) { // the browser wants a click before it reads the file again
+        const b = mk('button', 'ch', 'Allow access to the file');
+        b.onclick = async () => { let p = 'denied'; try { p = await e.needPerm.requestPermission({ mode: 'read' }); } catch (x) {} if (p === 'granted') load(); else setListMsg('Access to the file was not allowed.'); };
+        $('#list').append(b); b.focus();
+      }
       renderTop();
     }
   }

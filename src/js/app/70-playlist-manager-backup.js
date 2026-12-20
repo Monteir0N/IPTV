@@ -48,7 +48,7 @@
       const b = mk('button', 'ch');
       const t = mk('div', 'txt');
       t.append(mk('span', 'nm', (p.id === activeId ? '\u25cf ' : '') + p.name),
-               mk('span', 'now', hostOf(p.url) + (p.epg ? ' \u00b7 EPG' : '')));
+               mk('span', 'now', (p.local ? (p.local === 'file' ? 'Local file: ' : 'Local copy: ') + (p.fname || '') : hostOf(p.url)) + (p.epg ? ' \u00b7 EPG' : '')));
       b.append(t);
       b.onclick = () => { if (p.id === activeId && channels.length) screen('browse'); else openList(p.id); };
       const ed = mk('button', 'star', 'Edit');
@@ -61,9 +61,38 @@
     screen('setup');
     const first = $('#plist .ch'); (first || $('#addPl')).focus();
   }
+  // Local playlist picked in the edit form: { kind: 'file' (link to the file, desktop) | 'copy' (text kept in this app), handle, text, label }.
+  // keep:true = the saved one is unchanged. null = none.
+  let eLoc = null;
+  const canPick = () => typeof window.showOpenFilePicker === 'function';
+  function showLocal() {
+    $('#eLocalInfo').textContent = eLoc ? 'Local playlist: ' + eLoc.label + (eLoc.kind === 'file' ? ' (a link to the file: Reload reads it again)' : ' (a copy kept in this app: choose the file again to update it)') : '';
+    $('#eLocalClear').hidden = !eLoc;
+    $('#eFile').textContent = eLoc ? 'Choose another file\u2026' : 'Choose a file\u2026';
+  }
+  $('#eFile').onclick = async () => {
+    if (canPick()) {
+      try {
+        const [h] = await window.showOpenFilePicker({ multiple: false, types: [{ description: 'Playlist', accept: { 'text/plain': ['.m3u', '.m3u8', '.txt'] } }] });
+        eLoc = { kind: 'file', handle: h, label: h.name }; $('#eErr').textContent = ''; showLocal(); return;
+      } catch (e) { if (e && e.name === 'AbortError') return; /* no picker after all: use the ordinary file box */ }
+    }
+    $('#eFilePick').click();
+  };
+  $('#eFilePick').onchange = async e => {
+    const f = e.target.files && e.target.files[0]; e.target.value = ''; if (!f) return;
+    if (f.size > 60e6) { $('#eErr').textContent = 'That file is too large to be a playlist.'; return; }
+    eLoc = { kind: 'copy', text: await f.text(), label: f.name }; $('#eErr').textContent = ''; showLocal();
+  };
+  $('#eLocalClear').onclick = () => { eLoc = null; showLocal(); };
+  async function saveLocalData(id, loc) { // keeps the chosen playlist for the list `id`; false if the browser refused to store it
+    if (loc.kind === 'file') { const ok = await idbSet('fh:' + id, loc.handle); idbDel('pl:' + id); return ok; }
+    const ok = await idbSet('pl:' + id, loc.text); idbDel('fh:' + id); return ok;
+  }
   function showEdit(id) {
     editId = id; delArmed = false;
     const p = id ? lists.find(x => x.id === id) : null;
+    eLoc = p && p.local ? { keep: true, kind: p.local, label: p.fname || '' } : null; $('#eText').value = ''; showLocal();
     $('#eTitle').textContent = p ? 'Edit playlist' : 'Add playlist';
     $('#eName').value = p ? p.name : ''; $('#eUrl').value = p ? p.url : '';
     $('#eEpg').value = p ? (p.epg || '') : ''; $('#eRef').value = p ? (p.referer || '') : ''; $('#eUa').value = p ? (p.ua || '') : '';
@@ -127,7 +156,7 @@
       const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([txt], { type: 'application/json' }));
       a.download = 'iptv-settings.json'; document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 4000);
     } catch (e) {}
-    bkMsg('Exported ' + Object.keys(obj.data).length + ' items' + (copied ? ', copied to the clipboard' : '') + '. A file iptv-settings.json was offered for download; if nothing downloaded, copy the text below. It contains your playlist URLs: keep it private.');
+    bkMsg('Exported ' + Object.keys(obj.data).length + ' items' + (copied ? ', copied to the clipboard' : '') + '. A file iptv-settings.json was offered for download; if nothing downloaded, copy the text below. It contains your playlist URLs: keep it private. Local playlists are listed, but their files are not included: choose them again after importing.');
   };
   $('#bkFileBtn').onclick = () => $('#bkFile').click();
   $('#bkFile').onchange = async e => {
@@ -168,19 +197,34 @@
   $('#eSave').onclick = async () => {
     const err = m => { $('#eErr').textContent = m; };
     const url = $('#eUrl').value.trim();
-    if (!url) { err('Playlist URL is required.'); return; }
-    try { new URL(url); } catch (e) { err('The playlist URL does not look valid.'); return; }
+    const pasted = $('#eText').value.trim();
+    let loc = eLoc;
+    if (pasted) { // pasted text wins over a file chosen earlier
+      if (!/^#EXTM3U/i.test(pasted) && !/#EXTINF/i.test(pasted)) { err('The pasted text does not look like a playlist (#EXTM3U ...).'); return; }
+      loc = { kind: 'copy', text: pasted, label: 'pasted text' };
+    }
+    if (loc && url) { err('Use either a playlist address or a local playlist, not both. Clear one of them.'); return; }
+    if (!loc && !url) { err('A playlist address (URL), a file or pasted text is required.'); return; }
+    if (url) { try { new URL(url); } catch (e) { err('The playlist URL does not look valid.'); return; } }
     const epgUrl = $('#eEpg').value.trim();
     if (epgUrl) { try { new URL(epgUrl); } catch (e) { err('The EPG URL does not look valid.'); return; } }
     let name = $('#eName').value.trim();
-    if (!name) name = hostOf(url) || 'Playlist';
+    if (!name) name = loc ? String(loc.label || 'Local playlist').replace(/\.(m3u8?|txt)$/i, '') : (hostOf(url) || 'Playlist');
     const old = editId ? lists.find(x => x.id === editId) : null;
     const np = { id: old ? old.id : newId(), name, url, epg: epgUrl, referer: $('#eRef').value.trim(), ua: $('#eUa').value.trim() };
+    let newLocal = false;
+    if (loc) {
+      np.local = loc.kind; np.fname = loc.label || '';
+      if (!loc.keep) { // a new file or text: store it (the old one, if any, is replaced)
+        if (!(await saveLocalData(np.id, loc))) { err('This browser would not store the playlist (storage full or blocked).'); return; }
+        newLocal = true;
+      }
+    } else if (old && old.local) { idbDel('fh:' + old.id); idbDel('pl:' + old.id); } // switched back to an address
     if (old) lists[lists.indexOf(old)] = np; else lists.push(np);
     await saveLists();
     if (!old) { openList(np.id); return; }
     if (np.id === activeId) {
-      const same = old.url === np.url && (old.epg || '') === np.epg && (old.referer || '') === np.referer && (old.ua || '') === np.ua;
+      const same = !newLocal && old.url === np.url && (old.local || '') === (np.local || '') && (old.epg || '') === np.epg && (old.referer || '') === np.referer && (old.ua || '') === np.ua;
       cfg = np;
       if (same) { renderTop(); showManager(); } else load();
     } else showManager();
@@ -190,7 +234,7 @@
     const id = editId;
     lists = lists.filter(p => p.id !== id);
     await saveLists();
-    idbDel('epg:' + id);
+    idbDel('epg:' + id); idbDel('fh:' + id); idbDel('pl:' + id);
     kv.set('sg:' + id, '[]'); // forget its starred groups
     if (id === activeId) {
       if (lists.length) openList(lists[0].id);

@@ -29,7 +29,7 @@ the native player or hls.js. Delivered as ONE static file, `iptv.html`, built fr
     docs/                     README screenshots             .github/workflows/test.yml   CI
 
     npm install && npx playwright install chromium
-    npm run build   |   npm run check   |   npm test (build + check + browser tests: 74 pass)
+    npm run build   |   npm run check   |   npm test (build + check + browser tests: 79 pass)
     NODE_PATH=$(npm root -g) node tests/screenshots.js     # refresh docs/*.png
 
 Build markers in `src/index.html`: `<!--@script a.js dir/*.js-->` and `<!--@style x.css-->` (globs sorted alphabetically).
@@ -91,7 +91,7 @@ Planned EPG tooling (separate project): list of channels without a guide match, 
 - Keep the Log free of full URLs. Add the new keys to this document.
 
 ## 9. Tests
-`npm test`: `tests/check.js` (dist/root equal a fresh build, scripts parse, no `??`/`?.`, ids in JS exist in HTML) then `tests/run.js` (74 cases, Chromium via Playwright against `tests/lib/host.js`, a fake mHub host that records `video.open/send/close`, `openStream`, `fetch`, `setImmersive`; optional fake `Hls`). Cases: basics, search, favorites, duplicates/failing, backup, players/routes, shared fullscreen, EPG matching, navigation (source switching + bar), controls/sound, settings/auto switch, channel number. Failing cases show what differed; a case fails on page errors unless `h.allowErrors`.
+`npm test`: `tests/check.js` (dist/root equal a fresh build, scripts parse, no `??`/`?.`, ids in JS exist in HTML) then `tests/run.js` (79 cases, Chromium via Playwright against `tests/lib/host.js`, a fake mHub host that records `video.open/send/close`, `openStream`, `fetch`, `setImmersive`; optional fake `Hls`). Cases: basics, search, favorites, duplicates/failing, backup, players/routes, shared fullscreen, EPG matching, navigation (source switching + bar), controls/sound, settings/auto switch, channel number. Failing cases show what differed; a case fails on page errors unless `h.allowErrors`.
 The fake host only proves the app reacts correctly to host behaviour the fake simulates: when a new host call is used, confirm it on a real device and then teach the fake about it. CI: `.github/workflows/test.yml`.
 
 ## 10. Open items / ideas
@@ -110,3 +110,6 @@ The fake host only proves the app reacts correctly to host behaviour the fake si
 
 ## Update 2.24.0
 - hls.js engine (`createEngine` in 90-engine-preview.js) learned four things from another host-app's code (details in `mhub-browser.md` 8b): (1) `rescue()` repairs a fatal media error twice (second time with `swapAudioCodec`) and a network error once (`startLoad`) before reporting it; HTTP 4xx and `manifestLoad*`/`levelLoad*` are not retried; the Log shows `Note:` (`info.note`). (2) Direct `.ts` URLs get a synthetic one-segment playlist as a blob (`isTs`, `progressive`), not in the bridge route. (3) Sound without picture (audio buffered but no video buffer, or `videoWidth` 0 four seconds after `playing`) calls the new 4th argument `onNoPicture`: with the automatic player switch ON the channel moves to the native player (`switchEngine` in the preview, `start(c, true)` in fullscreen); with it off only the Log note is written (it may be radio). (4) Config: `enableWorker`, `startFragPrefetch`, live manifest timeouts (30 s / 35 s, one retry of 300 ms), start at the segment nearest the live edge. 4 tests (`15-hls-recovery-ts-nopicture`); the fake `Hls` records `startLoad`, `recoverMediaError`, `swapAudioCodec` in `window.__rec`. Not verified on a real provider/device yet (HEVC channel, `.ts` provider).
+
+## Update 2.25.0
+- Local playlists. A list entry may carry `local: 'file' | 'copy'` and `fname` (and `url: ''`). `file` = a `FileSystemFileHandle` from `showOpenFilePicker` (Chromium/Electron desktop) kept in IndexedDB key `fh:<id>`; every load re-reads the file, so Reload picks up edits. After a restart the browser may ask for permission: `localText()` (80-load-groups-list.js) then shows an "Allow access to the file" button (needs a click). `copy` = the text kept in IndexedDB key `pl:<id>` (not the 512 KB-limited mHub storage), used when the picker does not exist (Android WebView), for the ordinary file box (`#eFilePick`) and for pasted text (`#eText`). Choosing the file again is how a copy is updated. Edit form: `eLoc` state, `saveLocalData`; deleting a list removes both keys; backup exports the list entries but NOT the file contents or links (the export message says so). `idbSet` now returns true/false. 5 tests (`16-local-playlists`); the file-link test fakes the handle at the IndexedDB level because OPFS does not exist on file://. Not verified in the real vypn (does the Electron picker open? does the Android WebView file box open?): ask the owner; a failing picker falls back to the file box.
