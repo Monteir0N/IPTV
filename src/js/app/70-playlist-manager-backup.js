@@ -74,7 +74,9 @@
     if (canPick()) {
       try {
         const [h] = await window.showOpenFilePicker({ multiple: false, types: [{ description: 'Playlist', accept: { 'text/plain': ['.m3u', '.m3u8', '.txt'] } }] });
-        eLoc = { kind: 'file', handle: h, label: h.name }; $('#eErr').textContent = ''; showLocal(); return;
+        eLoc = { kind: 'file', handle: h, label: h.name };
+        try { eLoc.text = await (await h.getFile()).text(); } catch (e) {} // a copy as well: used when the host later refuses access to the file
+        $('#eErr').textContent = ''; showLocal(); return;
       } catch (e) { if (e && e.name === 'AbortError') return; /* no picker after all: use the ordinary file box */ }
     }
     $('#eFilePick').click();
@@ -86,7 +88,11 @@
   };
   $('#eLocalClear').onclick = () => { eLoc = null; showLocal(); };
   async function saveLocalData(id, loc) { // keeps the chosen playlist for the list `id`; false if the browser refused to store it
-    if (loc.kind === 'file') { const ok = await idbSet('fh:' + id, loc.handle); idbDel('pl:' + id); return ok; }
+    if (loc.kind === 'file') {
+      const ok = await idbSet('fh:' + id, loc.handle);
+      if (typeof loc.text === 'string' && loc.text) await idbSet('pl:' + id, loc.text); else idbDel('pl:' + id);
+      return ok;
+    }
     const ok = await idbSet('pl:' + id, loc.text); idbDel('fh:' + id); return ok;
   }
   function showEdit(id) {

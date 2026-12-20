@@ -55,12 +55,17 @@ module.exports = [
     await h.page.evaluate(() => window.__put('#EXTM3U\n#EXTINF:-1,After\nhttp://l.example/2\n'));
     await h.page.click('#rReload'); await h.sleep(800); await h.all();
     ok((await h.names()).includes('After') && !(await h.names()).includes('Before'), 'file read again');
-    await h.page.evaluate(() => { window.__perm = 'prompt'; }); // the next session: the browser asks for a click first
+    await h.page.evaluate(() => { window.__perm = 'prompt'; window.__put('#EXTM3U\n#EXTINF:-1,Newer\nhttp://l.example/3\n'); }); // the next session: the host refuses access
+    await h.page.click('#rReload'); await h.sleep(800); await h.all();
+    ok((await h.names()).includes('Before'), 'the copy saved when the file was chosen is shown');
+    has(await h.log(), 'did not allow access');
+    // without a saved copy the app asks for a click instead
+    await h.page.evaluate(() => new Promise(r => { const q = indexedDB.open('private-iptv', 1); q.onsuccess = () => { const t = q.result.transaction('kv', 'readwrite'); for (const k of Object.keys(window.__fhs)) t.objectStore('kv').delete('pl:' + k.slice(3)); t.oncomplete = r; }; }));
     await h.page.click('#rReload'); await h.sleep(800);
     has(await h.page.textContent('#list'), 'Allow access to the file');
     await h.page.evaluate(() => { window.__perm = 'granted'; });
     await h.page.click('#list button'); await h.sleep(800); await h.all();
-    ok((await h.names()).includes('After'), 'loads after the click');
+    ok((await h.names()).includes('Newer'), 'loads after the click');
   }],
   ['deleting a local playlist removes its stored data', async ({ open, eq, ok }) => {
     const h = await open({ playlist: CH }); await openAdd(h);

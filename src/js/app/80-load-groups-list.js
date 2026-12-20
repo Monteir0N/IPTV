@@ -24,11 +24,24 @@
       return t;
     }
     const h = await idbGet('fh:' + c.id);
-    if (!h || typeof h.getFile !== 'function') throw new Error('The link to this playlist file is gone. Choose the file again (Manage playlists > Edit).');
-    let perm = 'prompt';
-    try { perm = await h.queryPermission({ mode: 'read' }); if (perm !== 'granted') perm = await h.requestPermission({ mode: 'read' }); } catch (e) {}
-    if (perm !== 'granted') { const e = new Error('Allow access to the file "' + (c.fname || h.name) + '" to load this playlist.'); e.needPerm = h; throw e; }
-    let f; try { f = await h.getFile(); } catch (e) { throw new Error('The file "' + (c.fname || h.name) + '" cannot be read (moved or deleted?). Choose it again (Manage playlists > Edit).'); }
+    const copy = async () => { const t = await idbGet('pl:' + c.id); return typeof t === 'string' && t ? t : null; }; // saved when the file was chosen
+    if (!h || typeof h.getFile !== 'function') {
+      const t = await copy(); if (t) { info.note = 'The link to the file is gone: showing the saved copy. Choose the file again to link it.'; return t; }
+      throw new Error('The link to this playlist file is gone. Choose the file again (Manage playlists > Edit).');
+    }
+    let perm = 'prompt', why = '';
+    try { perm = await h.queryPermission({ mode: 'read' }); if (perm !== 'granted') perm = await h.requestPermission({ mode: 'read' }); } catch (e) { why = ', ' + ((e && e.name) || 'error'); }
+    if (perm !== 'granted') {
+      const t = await copy();
+      if (t) { info.note = 'The host did not allow access to the file (' + perm + why + '): showing the saved copy. Reload asks again.'; return t; }
+      const e = new Error('Allow access to the file "' + (c.fname || h.name) + '" to load this playlist.'); e.needPerm = h; throw e;
+    }
+    let f;
+    try { f = await h.getFile(); } catch (e) {
+      const t = await copy(); if (t) { info.note = 'The file cannot be read (' + ((e && e.name) || 'error') + '): showing the saved copy.'; return t; }
+      throw new Error('The file "' + (c.fname || h.name) + '" cannot be read (moved or deleted?). Choose it again (Manage playlists > Edit).');
+    }
+    info.note = '';
     return f.text();
   }
   async function load() {
