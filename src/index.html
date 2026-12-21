@@ -44,7 +44,7 @@
 
   STORAGE KEYS (mhub.storage, else localStorage)
     lists (JSON array of {id,name,url,epg,referer,ua}), active, favs (stable channel keys: 'id:<tvg-id>' or 'nm:<group>|<name>'; legacy entries are URLs),
-    sg:<playlistId> (starred groups), dead:<playlistId> (failing urls), sp:<playlistId> (source picked per merged channel), merge / hidedead ('1'/'0'), pmode:<playlistId> ('native'|'hls'), route:<playlistId> (hls method that worked: proxy|hybrid), sort ('az'|'pl'), (no engine setting any more). IndexedDB: epg:<id>, fh:<id> (linked local playlist file), pl:<id> (stored copy of a local playlist).
+    sg:<playlistId> (starred groups), dead:<playlistId> (failing urls), sp:<playlistId> (source picked per merged channel), merge / hidedead ('1'/'0'), pmode:<playlistId> ('native'|'hls'), route:<playlistId> (hls method that worked: proxy|hybrid), sort ('az'|'pl'), (no engine setting any more). IndexedDB: epg:<id>, fh:<id> (linked local playlist file), pl:<id> (stored copy of a local playlist); kv nolink ('1' once the host refused file access).
     IndexedDB 'private-iptv' -> store 'kv': parsed guides, key epg:<playlistId>, 6 h fresh.
 
   KNOWN WEAK SPOTS

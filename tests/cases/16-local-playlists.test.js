@@ -55,10 +55,16 @@ module.exports = [
     await h.page.evaluate(() => window.__put('#EXTM3U\n#EXTINF:-1,After\nhttp://l.example/2\n'));
     await h.page.click('#rReload'); await h.sleep(800); await h.all();
     ok((await h.names()).includes('After') && !(await h.names()).includes('Before'), 'file read again');
-    await h.page.evaluate(() => { window.__perm = 'prompt'; window.__put('#EXTM3U\n#EXTINF:-1,Newer\nhttp://l.example/3\n'); }); // the next session: the host refuses access
+    await h.page.evaluate(() => { window.__perm = 'denied'; window.__put('#EXTM3U\n#EXTINF:-1,Newer\nhttp://l.example/3\n'); }); // the next session: the host refuses access
     await h.page.click('#rReload'); await h.sleep(800); await h.all();
     ok((await h.names()).includes('Before'), 'the copy saved when the file was chosen is shown');
     has(await h.log(), 'did not allow access');
+    eq((await h.store()).nolink, '1', 'a refusal is remembered');
+    await h.page.evaluate(() => { window.__picked = 0; window.showOpenFilePicker = async () => { window.__picked++; throw new Error('x'); }; });
+    await h.page.click('#rSet'); await h.sleep(200); await h.page.click('#plist .row:last-child .star'); await h.sleep(200);
+    await h.page.click('#eFile'); await h.sleep(200);
+    eq(await h.page.evaluate(() => window.__picked), 0, 'no picker once the host refused links');
+    await h.page.click('#eCancel'); await h.sleep(200);
     // without a saved copy the app asks for a click instead
     await h.page.evaluate(() => new Promise(r => { const q = indexedDB.open('private-iptv', 1); q.onsuccess = () => { const t = q.result.transaction('kv', 'readwrite'); for (const k of Object.keys(window.__fhs)) t.objectStore('kv').delete('pl:' + k.slice(3)); t.oncomplete = r; }; }));
     await h.page.click('#rReload'); await h.sleep(800);

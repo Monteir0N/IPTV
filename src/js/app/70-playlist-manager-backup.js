@@ -66,12 +66,12 @@
   let eLoc = null;
   const canPick = () => typeof window.showOpenFilePicker === 'function';
   function showLocal() {
-    $('#eLocalInfo').textContent = eLoc ? 'Local playlist: ' + eLoc.label + (eLoc.kind === 'file' ? ' (a link to the file: Reload reads it again)' : ' (a copy kept in this app: choose the file again to update it)') : '';
+    $('#eLocalInfo').textContent = eLoc ? 'Local playlist: ' + eLoc.label + (eLoc.kind === 'file' ? ' (a link to the file: Reload reads it again)' : ' (a copy kept in this app: choose the file again to update it)') + (noLink ? ' This host does not allow linked files.' : '') : '';
     $('#eLocalClear').hidden = !eLoc;
     $('#eFile').textContent = eLoc ? 'Choose another file\u2026' : 'Choose a file\u2026';
   }
   $('#eFile').onclick = async () => {
-    if (canPick()) {
+    if (canPick() && !noLink) {
       try {
         const [h] = await window.showOpenFilePicker({ multiple: false, types: [{ description: 'Playlist', accept: { 'text/plain': ['.m3u', '.m3u8', '.txt'] } }] });
         eLoc = { kind: 'file', handle: h, label: h.name };

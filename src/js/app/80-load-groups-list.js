@@ -33,7 +33,8 @@
     try { perm = await h.queryPermission({ mode: 'read' }); if (perm !== 'granted') perm = await h.requestPermission({ mode: 'read' }); } catch (e) { why = ', ' + ((e && e.name) || 'error'); }
     if (perm !== 'granted') {
       const t = await copy();
-      if (t) { info.note = 'The host did not allow access to the file (' + perm + why + '): showing the saved copy. Reload asks again.'; return t; }
+      if (perm === 'denied' && !noLink) { noLink = true; kv.set('nolink', '1'); } // linking files cannot work here: from now on a chosen file is stored as a copy
+      if (t) { info.note = 'The host did not allow access to the file (' + perm + why + '): showing the saved copy. ' + (perm === 'denied' ? 'This host does not allow linked files: choose the file again to update the copy.' : 'Reload asks again.'); return t; }
       const e = new Error('Allow access to the file "' + (c.fname || h.name) + '" to load this playlist.'); e.needPerm = h; throw e;
     }
     let f;
